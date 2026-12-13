@@ -128,6 +128,23 @@ object AnimeEngineBridge {
         outWav: String
     ): String
 
+    /**
+     * Generates procedural sound effect.
+     * @param kind SFX kind (footsteps, impact, magic, ambient, ui)
+     * @param paramsJson JSON parameters for the SFX
+     * @param sampleRate Sample rate (e.g., 24000)
+     * @param durationMs Duration in milliseconds
+     * @param outWav Output WAV file path
+     * @return "OK" on success, error message on failure
+     */
+    external fun nativeGenerateSfx(
+        kind: String,
+        paramsJson: String,
+        sampleRate: Int,
+        durationMs: Long,
+        outWav: String
+    ): String
+
     /** Load the native library explicitly (called automatically on first use). */
     fun load(): Boolean {
         if (!sLoaded) {
