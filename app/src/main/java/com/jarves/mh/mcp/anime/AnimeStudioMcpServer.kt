@@ -4,9 +4,11 @@ import android.content.Context
 import android.util.Log
 import com.jarves.mh.runtime.anime.AnimeEngineBridge
 import com.jarves.mh.runtime.anime.AnimeJson
+import com.jarves.mh.runtime.anime.Emotion
 import com.jarves.mh.runtime.anime.HybridVoiceEngine
 import com.jarves.mh.runtime.anime.LightpandaArtBridge
 import com.jarves.mh.runtime.anime.MediaCodecExporter
+import com.jarves.mh.runtime.anime.VoiceProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -153,7 +155,7 @@ class AnimeStudioMcpServer(
             speakerId = speakerId,
             engine = engine,
             profile = profile,
-            emotion = HybridVoiceEngine.Emotion.valueOf(emotion.uppercase())
+            emotion = Emotion.valueOf(emotion.replaceFirstChar { it.uppercase() })
         )
 
         wavFile.copyTo(File(outWav), overwrite = true)
@@ -214,7 +216,7 @@ class AnimeStudioMcpServer(
         return if (success) successResult(outPath) else errorResult("Frames to MP4 failed")
     }
 
-    private fun loadCharacterProfile(projectPath: String, characterId: String): HybridVoiceEngine.VoiceProfile? {
+    private fun loadCharacterProfile(projectPath: String, characterId: String): VoiceProfile? {
         val charsFile = File(projectPath, "characters.json")
         if (!charsFile.exists()) return null
         val json = charsFile.readText()
@@ -226,12 +228,13 @@ class AnimeStudioMcpServer(
             if (map["id"] == characterId) {
                 val voice = map["voice"] as? Map<String, Any> ?: return null
                 val blend = voice["speaker_blend"] as? Map<String, Any> ?: return null
-                return HybridVoiceEngine.VoiceProfile().apply {
-                    speakerBlend = blend.mapValues { (_, v) -> (v as Number).toFloat() }
-                    pitchSemitones = (voice["pitch_semitones"] as? Number)?.toFloat() ?: 0f
-                    formantRatio = (voice["formant_ratio"] as? Number)?.toFloat() ?: 1f
-                    speed = (voice["speed"] as? Number)?.toFloat() ?: 1f
-                }
+                return VoiceProfile(
+                    speakerBlend = blend.mapValues { (_, v) -> (v as Number).toFloat() },
+                    pitchSemitones = (voice["pitch_semitones"] as? Number)?.toFloat() ?: 0f,
+                    formantRatio = (voice["formant_ratio"] as? Number)?.toFloat() ?: 1f,
+                    speed = (voice["speed"] as? Number)?.toFloat() ?: 1f,
+                    defaultEmotion = Emotion.Neutral
+                )
             }
         }
         return null
