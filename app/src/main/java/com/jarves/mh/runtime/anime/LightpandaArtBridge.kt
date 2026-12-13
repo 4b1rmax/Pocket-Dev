@@ -9,8 +9,9 @@ import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Lightpanda Art Bridge — CDP automation to fetch AI-generated art assets.
@@ -63,7 +64,7 @@ class LightpandaArtBridge(
             )
             pb.redirectErrorStream(true)
             process = pb.start()
-            Log.i(TAG, "Lightpanda started on port $cdpPort (PID=${process.pid})")
+            Log.i(TAG, "Lightpanda started on port $cdpPort")
             Thread.sleep(1500) // give it a moment to bind
             isHealthy()
         } catch (e: Exception) {
@@ -125,17 +126,17 @@ class LightpandaArtBridge(
 
         // Build JSON payload (SD WebUI / ComfyUI compatible subset)
         val payload = Json { ignoreUnknownKeys = true }.encodeToString(
-            kotlinx.serialization.json.JsonObject(
+            JsonObject(
                 mapOf(
-                    "prompt" to kotlinx.serialization.json.JsonPrimitive(prompt),
-                    "negative_prompt" to kotlinx.serialization.json.JsonPrimitive(negative),
-                    "width" to kotlinx.serialization.json.JsonPrimitive(width),
-                    "height" to kotlinx.serialization.json.JsonPrimitive(height),
-                    "steps" to kotlinx.serialization.json.JsonPrimitive(steps),
-                    "cfg_scale" to kotlinx.serialization.json.JsonPrimitive(cfgScale),
-                    "sampler_name" to kotlinx.serialization.json.JsonPrimitive("DPM++ 2M Karras"),
-                    "batch_size" to kotlinx.serialization.json.JsonPrimitive(1),
-                    "save_images" to kotlinx.serialization.json.JsonPrimitive(true),
+                    "prompt" to JsonPrimitive(prompt),
+                    "negative_prompt" to JsonPrimitive(negative),
+                    "width" to JsonPrimitive(width),
+                    "height" to JsonPrimitive(height),
+                    "steps" to JsonPrimitive(steps),
+                    "cfg_scale" to JsonPrimitive(cfgScale),
+                    "sampler_name" to JsonPrimitive("DPM++ 2M Karras"),
+                    "batch_size" to JsonPrimitive(1),
+                    "save_images" to JsonPrimitive(true),
                 )
             )
         )
@@ -161,7 +162,8 @@ class LightpandaArtBridge(
             Log.d(TAG, "Generation response length: ${response.length}")
 
             // Parse for image URLs or base64 data (endpoint-specific)
-            val parsed = Json { ignoreUnknownKeys = true }.decodeFromString<Map<String, Any>>(response)
+            val parsed = Json { ignoreUnknownKeys = true }.decodeFromString(
+                kotlinx.serialization.json.JsonObject.serializer(), response)
             val images = parsed["images"] as? List<*> ?: parsed["output"] as? List<*> ?: emptyList()
 
             for ((i, img) in images.withIndex()) {
