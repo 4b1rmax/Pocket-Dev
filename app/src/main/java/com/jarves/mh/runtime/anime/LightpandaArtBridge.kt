@@ -126,6 +126,7 @@ class LightpandaArtBridge(
 
         // Build JSON payload (SD WebUI / ComfyUI compatible subset)
         val payload = Json { ignoreUnknownKeys = true }.encodeToString(
+            JsonObject.serializer(),
             JsonObject(
                 mapOf(
                     "prompt" to JsonPrimitive(prompt),
