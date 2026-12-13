@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g., v1.0.12)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  build-release:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8"
+      JAVA_VERSION: "17"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 36
+          ndk-version: r28b
+          build-tools: 35.0.0
+          cmake-version: 3.22.1
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Determine version
+        id: version
+        run: |
+          if [ "${{ github.event.inputs.version }}" ]; then
+            echo "tag=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Download Runtime Bundles for Offline Build
+        run: |
+          mkdir -p dist/runtime-bundles
+          cd dist/runtime-bundles
+          # Download from the release URL defined in build.gradle.kts
+          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-core-arm64-2026.09.5.tar.zst"
+          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-claude-arm64-2026.11.1.tar.zst"
+          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-python-arm64-2026.09.2.tar.zst"
+          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-android-arm64-2026.09.1.tar.zst"
+          ls -la
+
+      - name: Build Release APK (Offline)
+        run: ./gradlew assembleOfflineRelease --no-daemon --stacktrace
+
+      - name: Sign Release APK
+        if: env.MH_UPLOAD_STORE_FILE != ''
+        env:
+          MH_UPLOAD_STORE_FILE: ${{ secrets.MH_UPLOAD_STORE_FILE }}
+          MH_UPLOAD_STORE_PASSWORD: ${{ secrets.MH_UPLOAD_STORE_PASSWORD }}
+          MH_UPLOAD_KEY_ALIAS: ${{ secrets.MH_UPLOAD_KEY_ALIAS }}
+          MH_UPLOAD_KEY_PASSWORD: ${{ secrets.MH_UPLOAD_KEY_PASSWORD }}
+        run: |
+          # The build.gradle.kts already handles re-signing with apksig
+          echo "Signing handled by build.gradle.kts"
+
+      - name: Prepare Release Artifacts
+        run: |
+          mkdir -p release-artifacts
+          cp app/build/outputs/apk/offline/release/*.apk release-artifacts/
+          cp app/build/outputs/apk/offline/release/*.sha256 release-artifacts/ 2>/dev/null || true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Mobile Harness ${{ steps.version.outputs.tag }}
+          draft: false
+          prerelease: false
+          files: release-artifacts/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Release APK as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-harness-release-apk
+          path: app/build/outputs/apk/offline/release/*.apk
+          retention-days: 30
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
