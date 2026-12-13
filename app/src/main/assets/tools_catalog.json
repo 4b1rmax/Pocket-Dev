@@ -1,0 +1,226 @@
+{
+  "version": 3,
+  "agents": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "kind": "npm",
+      "package": "@anthropic-ai/claude-code",
+      "binary": "claude",
+      "agents": ["claude-code"],
+      "sizeMB": 72,
+      "color": "#D97757",
+      "mark": "CC"
+    },
+    {
+      "id": "jcode",
+      "name": "JCode",
+      "kind": "tarball",
+      "url": "https://github.com/1jehuang/jcode/releases/download/v1.7.0/jcode-linux-aarch64.tar.gz",
+      "binary": "jcode",
+      "sizeMB": 18,
+      "color": "#8B5CF6",
+      "mark": "JC",
+      "supportsTeams": true
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "kind": "npm",
+      "package": "@openai/codex",
+      "binary": "codex",
+      "agents": ["codex"],
+      "sizeMB": 65,
+      "color": "#00A67E",
+      "mark": "CX"
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "kind": "npm",
+      "package": "@google/generative-ai-cli",
+      "binary": "gemini",
+      "agents": ["gemini"],
+      "sizeMB": 55,
+      "color": "#4285F4",
+      "mark": "GC"
+    },
+    {
+      "id": "qwen-code",
+      "name": "Qwen Code",
+      "kind": "npm",
+      "package": "@qwen-code/qwen-code",
+      "binary": "qwen",
+      "agents": ["qwen"],
+      "sizeMB": 48,
+      "color": "#FF6B00",
+      "mark": "QC"
+    },
+    {
+      "id": "aider",
+      "name": "Aider",
+      "kind": "pip",
+      "package": "aider-chat",
+      "binary": "aider",
+      "agents": ["aider"],
+      "sizeMB": 35,
+      "color": "#FF4444",
+      "mark": "AD"
+    },
+    {
+      "id": "cline",
+      "name": "Cline",
+      "kind": "npm",
+      "package": "@cline/cline",
+      "binary": "cline",
+      "agents": ["cline"],
+      "sizeMB": 52,
+      "color": "#6366F1",
+      "mark": "CL"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "kind": "npm",
+      "package": "opencode",
+      "binary": "opencode",
+      "agents": ["opencode"],
+      "sizeMB": 45,
+      "color": "#14B8A6",
+      "mark": "OC"
+    },
+    {
+      "id": "goose",
+      "name": "Goose",
+      "kind": "tarball",
+      "url": "https://github.com/block/goose/releases/download/stable/goose-linux-aarch64.tar.gz",
+      "binary": "goose",
+      "sizeMB": 28,
+      "color": "#F59E0B",
+      "mark": "GS"
+    },
+    {
+      "id": "continue-cli",
+      "name": "Continue",
+      "kind": "npm",
+      "package": "@continue/continue",
+      "binary": "continue",
+      "agents": ["continue"],
+      "sizeMB": 40,
+      "color": "#EC4899",
+      "mark": "CT"
+    }
+  ],
+  "tools": [
+    {
+      "id": "lightpanda",
+      "name": "Lightpanda Browser",
+      "description": "Ultra-lightweight CDP browser for web automation (~25.6 MB)",
+      "kind": "tarball",
+      "url": "https://github.com/lightpanda-io/browser/releases/download/v0.2.0/lightpanda-linux-arm64.tar.gz",
+      "binary": "lightpanda",
+      "sizeMB": 25.6,
+      "sha256": "",
+      "required": true
+    },
+    {
+      "id": "kokoro-tts-onnx",
+      "name": "Kokoro TTS (ONNX)",
+      "description": "On-demand Kokoro TTS model for voice synthesis",
+      "kind": "onnx",
+      "url": "https://github.com/hexgrad/kokoro/releases/download/v0.1/kokoro-v0.1.onnx",
+      "sizeMB": 85,
+      "optional": true,
+      "onDemand": true
+    },
+    {
+      "id": "piper-tts-onnx",
+      "name": "Piper TTS (ONNX)",
+      "description": "On-demand Piper TTS model for voice synthesis",
+      "kind": "onnx",
+      "url": "https://github.com/rhasspy/piper/releases/download/v1.2.0/piper-tts.onnx",
+      "sizeMB": 45,
+      "optional": true,
+      "onDemand": true
+    },
+    {
+      "id": "nodejs",
+      "name": "Node.js",
+      "description": "JavaScript runtime (bundled in core runtime)",
+      "kind": "bundled",
+      "version": "24.19.0",
+      "sizeMB": 0
+    },
+    {
+      "id": "git",
+      "name": "Git",
+      "description": "Version control (bundled in core runtime)",
+      "kind": "bundled",
+      "version": "2.25.1",
+      "sizeMB": 0
+    },
+    {
+      "id": "python3",
+      "name": "Python 3",
+      "description": "Python runtime (optional dev stack)",
+      "kind": "bundled",
+      "version": "3.12",
+      "sizeMB": 0,
+      "stack": "PYTHON"
+    },
+    {
+      "id": "android-sdk",
+      "name": "Android SDK",
+      "description": "Android build tools (optional dev stack)",
+      "kind": "bundled",
+      "version": "36",
+      "sizeMB": 0,
+      "stack": "ANDROID"
+    },
+    {
+      "id": "jdk17",
+      "name": "OpenJDK 17",
+      "description": "Java runtime for Android builds (bundled in Android stack)",
+      "kind": "bundled",
+      "version": "17.0.20",
+      "sizeMB": 0,
+      "stack": "ANDROID"
+    },
+    {
+      "id": "cmake",
+      "name": "CMake",
+      "description": "Build system (optional C/C++ stack)",
+      "kind": "bundled",
+      "version": "3.22.1",
+      "sizeMB": 0,
+      "stack": "CPP"
+    },
+    {
+      "id": "gcc",
+      "name": "GCC/G++",
+      "description": "C/C++ compiler (optional C/C++ stack)",
+      "kind": "bundled",
+      "version": "13",
+      "sizeMB": 0,
+      "stack": "CPP"
+    },
+    {
+      "id": "php",
+      "name": "PHP",
+      "description": "PHP runtime (optional PHP stack)",
+      "kind": "bundled",
+      "version": "8.3",
+      "sizeMB": 0,
+      "stack": "PHP"
+    },
+    {
+      "id": "composer",
+      "name": "Composer",
+      "description": "PHP dependency manager (optional PHP stack)",
+      "kind": "bundled",
+      "version": "2.7",
+      "sizeMB": 0,
+      "stack": "PHP"
+    }
+  ]
+}
