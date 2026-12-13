@@ -716,48 +716,46 @@ fun SketchCanvas(
     Canvas(modifier = modifier
         .fillMaxSize()
         .pointerInput(Unit) {
-            dragGestureFilter { change, dragStart ->
-                val start = dragStart
-                var points = mutableListOf<PointF>()
-                points.add(PointF(start.x, start.y))
-                var lastPoint = PointF(start.x, start.y)
+            awaitPointerEventScope {
+    val start = awaitFirstDown()
+    var points = mutableListOf<PointF>()
+    points.add(PointF(start.x, start.y))
+    var lastPoint = PointF(start.x, start.y)
 
-                val stroke = StrokePath(
-                    color = if (isEraser) Color.Transparent else selectedColor,
-                    width = pathWidth,
-                    points = points,
-                    isEraser = isEraser,
-                )
-                currentStroke.value = stroke
+    val stroke = StrokePath(
+        color = if (isEraser) Color.Transparent else selectedColor,
+        width = pathWidth,
+        points = points,
+        isEraser = isEraser,
+    )
+    currentStroke.value = stroke
 
-                change.consumeAllChanges()
-                var lastUpdate = System.currentTimeMillis()
+    var lastUpdate = System.currentTimeMillis()
 
-                while (true) {
-                    val result = change.tryAwaitDrag()
-                    if (!result) break
-                    val pos = change.position
-                    points.add(PointF(pos.x, pos.y))
-                    lastPoint = PointF(pos.x, pos.y)
+    while (true) {
+        val result = awaitPointerEvent()
+        if (!result.changes.any { it.pressed }) break
+        val pos = result.changes.last().position
+        points.add(PointF(pos.x, pos.y))
+        lastPoint = PointF(pos.x, pos.y)
 
-                    // Update current stroke
-                    val updatedStroke = stroke.copy(points = points.toMutableList())
-                    currentStroke.value = updatedStroke
+        // Update current stroke
+        val updatedStroke = stroke.copy(points = points.toMutableList())
+        currentStroke.value = updatedStroke
 
-                    // Throttle UI updates
-                    if (System.currentTimeMillis() - lastUpdate > 16) {
-                        lastUpdate = System.currentTimeMillis()
-                    }
-                }
-
-                // Finalize stroke
-                if (points.size >= 2) {
-                    val finalStroke = stroke.copy(points = points.toMutableList())
-                    onStrokeChange(strokePaths.value + finalStroke)
-                }
-                currentStroke.value = null
-            }
+        // Throttle UI updates
+        if (System.currentTimeMillis() - lastUpdate > 16) {
+            lastUpdate = System.currentTimeMillis()
         }
+    }
+
+    // Finalize stroke
+    if (points.size >= 2) {
+        val finalStroke = stroke.copy(points = points.toMutableList())
+        onStrokeChange(strokePaths.value + finalStroke)
+    }
+    currentStroke.value = null
+}
         .background(Color.White)
     ) {
         // Render all completed strokes

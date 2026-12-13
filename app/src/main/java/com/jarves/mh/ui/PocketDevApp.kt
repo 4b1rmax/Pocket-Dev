@@ -2547,8 +2547,9 @@ private fun RootScreenHost(
                         viewModel.sendPrompt(feedback)
                     }
                 )
-            } else when (screen) {
-                RootScreen.PROJECTS -> ProjectsScreen(
+            } else {
+                when (screen) {
+                    RootScreen.PROJECTS -> ProjectsScreen(
                     state = state,
                     listState = projectsListState,
                     onOpen = viewModel::openProject,
@@ -2634,6 +2635,7 @@ private fun RootScreenHost(
                 )
             }
         }
+    }
     }
     if (showQuickTerminal) {
         QuickTerminalSheet(
