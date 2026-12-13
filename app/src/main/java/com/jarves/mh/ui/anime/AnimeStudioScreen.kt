@@ -846,3 +846,4 @@ object AndroidCanvasRenderer {
         return bitmap
     }
 }
+}
