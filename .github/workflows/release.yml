@@ -30,7 +30,7 @@ jobs:
         run: |
           git clone "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
           rm -rf third_party/proot third_party/libandroid-shmem
-          git clone --depth 1 https://github.com/termux/proot.git third_party/proot
+          git clone --depth 1 --branch v5.1.107.91 https://github.com/termux/proot.git third_party/proot
           git clone --depth 1 https://github.com/termux/libandroid-shmem.git third_party/libandroid-shmem
 
       - name: Set up JDK 17
