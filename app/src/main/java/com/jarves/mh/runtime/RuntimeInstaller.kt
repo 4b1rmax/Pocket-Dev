@@ -63,9 +63,6 @@ data class AgentUpdateInfo(
     val latestVersion: String,
 )
 
-internal fun isSupportedDshVersion(version: String): Boolean =
-    version == RuntimeInstaller.DSH_VERSION
-
 enum class RuntimeInstallEvent { STAGE, COMMAND, OUTPUT, DOWNLOAD, COMMAND_COMPLETED, COMPLETED }
 
 private data class RuntimeBundle(
@@ -88,10 +85,8 @@ class RuntimeInstaller(private val context: Context) {
     private val coreToolsMarker = File(rootfs, ".pocket-core-tools-version")
     private val systemUpgradeMarker = File(rootfs, ".pocket-system-upgrade-version")
     private val devStacksFile = File(rootfs, ".pocket-dev-stacks.json")
-    private val dshMarker = File(rootfs, ".pocket-dsh-version")
     private val agyMarker = File(rootfs, ".pocket-agy-version")
     private val githubCliMarker = File(rootfs, ".pocket-github-cli-version")
-    private val dshAndroidCompatibilityMarker = File(rootfs, ".pocket-dsh-android-compat-version")
     private val macosMetadataRepairMarker = File(rootfs, ".pocket-macos-metadata-repair")
 
     /** Resolves a user-visible installer label in the language picked inside the app. */
@@ -250,7 +245,6 @@ class RuntimeInstaller(private val context: Context) {
 
         when (agent) {
             com.jarves.mh.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(proot, 0.985f, onProgress)
-            com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS -> ensureDshInstalled(proot, 0.985f, onProgress)
             com.jarves.mh.model.AgentKind.ANTIGRAVITY -> ensureAgyInstalled(proot, 0.985f, onProgress)
         }
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_setup_complete), 1f))
@@ -268,7 +262,6 @@ class RuntimeInstaller(private val context: Context) {
         val runtime = installedRuntime()
         when (agent) {
             com.jarves.mh.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(runtime.proot, 0.05f, onProgress)
-            com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS -> ensureDshInstalled(runtime.proot, 0.05f, onProgress)
             com.jarves.mh.model.AgentKind.ANTIGRAVITY -> ensureAgyInstalled(runtime.proot, 0.05f, onProgress)
         }
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_ready, agent.localizedTitle(context)), 1f))
@@ -281,18 +274,11 @@ class RuntimeInstaller(private val context: Context) {
                 isInstalled() && File(rootfs, CLAUDE_GUEST_PATH.removePrefix("/")).canExecute() &&
                     !claudeMarker.readTextOrNull().isNullOrBlank()
             }
-            com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS -> isInstalled() &&
-                // /usr/local/bin/dsh is an absolute guest symlink. File.exists() follows it
-                // against Android's host root and therefore reports false outside PRoot.
-                File(rootfs, "usr/local/lib/dsh/node_modules/.bin/dsh").isFile &&
-                isSupportedDshVersion(dshMarker.readTextOrNull().orEmpty())
             com.jarves.mh.model.AgentKind.ANTIGRAVITY -> isInstalled() &&
                 File(rootfs, AGY_GUEST_PATH.removePrefix("/")).canExecute() &&
                 !agyMarker.readTextOrNull().isNullOrBlank()
         }
     }
-
-    val dshVersion: String get() = dshMarker.readTextOrNull().orEmpty()
 
     val claudeVersion: String get() {
         migrateLegacyClaudeMarker()
@@ -368,11 +354,6 @@ class RuntimeInstaller(private val context: Context) {
             ?.takeIf { isAgentInstalled(com.jarves.mh.model.AgentKind.CLAUDE_CODE) && it.matches(CLAUDE_VERSION_PATTERN) }
             ?.let { put(com.jarves.mh.model.AgentKind.CLAUDE_CODE, it) }
 
-        dshMarker.readTextOrNull()
-            ?.trim()
-            ?.takeIf { isAgentInstalled(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS) }
-            ?.let { put(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS, it) }
-
         agyMarker.readTextOrNull()
             ?.trim()
             ?.takeIf { it.isNotEmpty() && File(rootfs, AGY_GUEST_PATH.removePrefix("/")).canExecute() }
@@ -388,14 +369,6 @@ class RuntimeInstaller(private val context: Context) {
                     JSONObject(fetchText("https://registry.npmjs.org/@anthropic-ai/claude-code/latest")).getString("version")
                 }.getOrNull()?.takeIf { isVersionNewer(it, current) }?.let { latest ->
                     put(com.jarves.mh.model.AgentKind.CLAUDE_CODE, AgentUpdateInfo(current, latest))
-                }
-            }
-            installed[com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS]?.let { current ->
-                // DSH needs Android-specific filesystem patches. Only advertise the
-                // release validated and bundled with this PocketDev build; npm's
-                // latest tag may point at a source layout we cannot safely patch.
-                DSH_VERSION.takeIf { isVersionNewer(it, current) }?.let { compatible ->
-                    put(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS, AgentUpdateInfo(current, compatible))
                 }
             }
             installed[com.jarves.mh.model.AgentKind.ANTIGRAVITY]?.let { current ->
@@ -417,7 +390,6 @@ class RuntimeInstaller(private val context: Context) {
         val runtime = installedRuntime()
         when (agent) {
             com.jarves.mh.model.AgentKind.CLAUDE_CODE -> updateClaude(runtime, expectedVersion, onProgress)
-            com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS -> updateDsh(runtime, expectedVersion, onProgress)
             com.jarves.mh.model.AgentKind.ANTIGRAVITY -> updateAgy(runtime, expectedVersion, onProgress)
         }
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_version_ready, agent.localizedTitle(context), expectedVersion), 1f, event = RuntimeInstallEvent.COMPLETED))
@@ -529,64 +501,6 @@ class RuntimeInstaller(private val context: Context) {
         }
     }
 
-    private suspend fun updateDsh(
-        runtime: InstalledRuntime,
-        expectedVersion: String,
-        onProgress: suspend (RuntimeInstallProgress) -> Unit,
-    ) {
-        check(isSupportedDshVersion(expectedVersion)) {
-            "DeepSeek Harness $expectedVersion is not compatible with this PocketDev build"
-        }
-        val quotedVersion = expectedVersion.replace(Regex("[^0-9A-Za-z.+-]"), "")
-        check(quotedVersion == expectedVersion) { "Invalid DeepSeek Harness version" }
-        runGuestCommand(
-            proot = runtime.proot,
-            command = "set -e; next=/usr/local/lib/dsh.updating; " +
-                "rm -rf \"${'$'}next\"; mkdir -p \"${'$'}next\"; " +
-                "cd \"${'$'}next\"; npm init -y >/dev/null; " +
-                "npm install --omit=dev --no-audit --no-fund @deepseek-ai/dsh@$quotedVersion",
-            displayCommand = "npm install @deepseek-ai/dsh@$quotedVersion",
-            fraction = 0.55f,
-            timeoutMs = 20 * 60 * 1_000L,
-            onProgress = onProgress,
-            failureMessage = str(R.string.rt_install_dsh_update_failed),
-        )
-        val staged = File(rootfs, "usr/local/lib/dsh.updating")
-        applyDshAndroidCompatibility(staged, expectedVersion)
-        runGuestCommand(
-            proot = runtime.proot,
-            command = "set -e; old=/usr/local/lib/dsh.previous; rm -rf \"${'$'}old\"; " +
-                "mv /usr/local/lib/dsh \"${'$'}old\"; " +
-                "if mv /usr/local/lib/dsh.updating /usr/local/lib/dsh; then :; " +
-                "else mv \"${'$'}old\" /usr/local/lib/dsh; exit 1; fi",
-            displayCommand = "Activate DeepSeek Harness $quotedVersion",
-            fraction = 0.9f,
-            timeoutMs = 60_000L,
-            onProgress = onProgress,
-            failureMessage = str(R.string.rt_install_dsh_update_failed),
-        )
-        val verified = runCatching {
-            verifyGuest(runtime.proot, "/usr/local/bin/dsh --profile headless --help", str(R.string.rt_install_update_verify_failed, "DeepSeek Harness"))
-        }
-        if (verified.isFailure) {
-            runCatching {
-                runGuestCommand(
-                    proot = runtime.proot,
-                    command = "set -e; rm -rf /usr/local/lib/dsh; mv /usr/local/lib/dsh.previous /usr/local/lib/dsh",
-                    displayCommand = "Restore previous DeepSeek Harness",
-                    fraction = 0.95f,
-                    timeoutMs = 60_000L,
-                    onProgress = onProgress,
-                    failureMessage = str(R.string.rt_install_dsh_update_failed),
-                )
-            }
-            verified.getOrThrow()
-        }
-        File(rootfs, "usr/local/lib/dsh.previous").deleteRecursively()
-        dshMarker.writeText(expectedVersion)
-        dshAndroidCompatibilityMarker.writeText(DSH_ANDROID_COMPATIBILITY_VERSION)
-    }
-
     private fun fetchAgyManifest(): JSONObject = JSONObject(
         fetchText("https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_arm64.json"),
     )
@@ -643,97 +557,6 @@ class RuntimeInstaller(private val context: Context) {
                 fraction = fraction + progress.fraction * (0.995f - fraction),
             ))
         }
-    }
-
-    private suspend fun ensureDshInstalled(
-        proot: File,
-        fraction: Float,
-        onProgress: suspend (RuntimeInstallProgress) -> Unit,
-    ) {
-        if (isAgentInstalled(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS)) {
-            ensureDshAndroidCompatibility()
-            return
-        }
-        // Remove partial or unsupported npm updates before restoring the bundled,
-        // Android-validated release. The user can recover simply by launching DSH
-        // again; project files and conversations live outside this overlay.
-        File(rootfs, "usr/local/lib/dsh").deleteRecursively()
-        File(rootfs, "usr/local/lib/dsh.updating").deleteRecursively()
-        File(rootfs, "usr/local/lib/dsh.previous").deleteRecursively()
-        dshMarker.delete()
-        dshAndroidCompatibilityMarker.delete()
-        installRuntimeOverlay(
-            bundle = DSH_BUNDLE,
-            message = str(R.string.rt_install_installing_version, "DeepSeek Harness", DSH_VERSION),
-            from = fraction,
-            to = 0.995f,
-            onProgress = onProgress,
-        )
-        ensureDshAndroidCompatibility()
-        verifyGuest(proot, "/usr/local/bin/dsh --profile headless --help", str(R.string.rt_install_verify_failed, "DeepSeek Harness"))
-        require(isAgentInstalled(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS)) {
-            "The DeepSeek Harness runtime bundle is incomplete"
-        }
-    }
-
-    /**
-     * DSH uses POSIX hard links for no-clobber publication of new session and
-     * workspace files. Android blocks that syscall inside PRoot. PRoot's
-     * `--link2symlink` workaround is unsuitable here because DSH immediately
-     * deletes its staging file, leaving the published symlink dangling.
-     *
-     * The bundled, pinned DSH build can use COPYFILE_EXCL for the same
-     * no-clobber guarantee. Existing-file edits continue to use atomic rename.
-     */
-    fun ensureDshAndroidCompatibility() {
-        if (!isAgentInstalled(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS)) return
-        applyDshAndroidCompatibility(File(rootfs, "usr/local/lib/dsh"), dshMarker.readTextOrNull().orEmpty())
-        dshAndroidCompatibilityMarker.writeText(DSH_ANDROID_COMPATIBILITY_VERSION)
-    }
-
-    private fun applyDshAndroidCompatibility(dshRoot: File, version: String) {
-        check(isSupportedDshVersion(version)) {
-            "DeepSeek Harness $version is not compatible with this PocketDev build"
-        }
-        val persistence = File(
-            dshRoot,
-            "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
-        )
-        val localFs = File(
-            dshRoot,
-            "node_modules/@deepseek-ai/dsh-fs-local/lib/index.js",
-        )
-        patchDshHardLinkPublication(
-            file = persistence,
-            importBefore = "import { link, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, stat, truncate } from \"node:fs/promises\";",
-            importAfter = "import { copyFile, link, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, stat, truncate } from \"node:fs/promises\";",
-            callBefore = "await link(tmp, finalPath);",
-            callAfter = "await copyFile(tmp, finalPath, 1);",
-        )
-        patchDshHardLinkPublication(
-            file = localFs,
-            importBefore = "import { chmod, link, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat } from \"node:fs/promises\";",
-            importAfter = "import { chmod, copyFile, link, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat } from \"node:fs/promises\";",
-            callBefore = "await linkFile(tempPath, absolutePath);",
-            callAfter = "await copyFile(tempPath, absolutePath, 1);",
-        )
-    }
-
-    private fun patchDshHardLinkPublication(
-        file: File,
-        importBefore: String,
-        importAfter: String,
-        callBefore: String,
-        callAfter: String,
-    ) {
-        check(file.isFile) { "DeepSeek Harness compatibility file is missing: ${file.name}" }
-        var source = file.readText()
-        if (callAfter in source && importAfter in source) return
-        check(callBefore in source && importBefore in source) {
-            "Installed DeepSeek Harness source is not compatible with this PocketDev build"
-        }
-        source = source.replace(importBefore, importAfter).replace(callBefore, callAfter)
-        file.writeText(source)
     }
 
     /**
@@ -2031,9 +1854,6 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
         private const val ANDROID_AAPT2_GUEST_PATH = "/root/android-sdk/build-tools/35.0.0/aapt2"
         private const val ANDROID_AAPT2_HOST_PATH = "root/android-sdk/build-tools/35.0.0/aapt2"
         private val CLAUDE_VERSION_PATTERN = Regex("[0-9]+\\.[0-9]+\\.[0-9]+")
-        /** Pinned DeepSeek Harness release installed via npm inside the guest (verified 2026-09-06). */
-        const val DSH_VERSION = "0.1.2-rc.1"
-        private const val DSH_ANDROID_COMPATIBILITY_VERSION = "copyfile-excl-v1"
         private val CORE_BUNDLE = RuntimeBundle(
             label = "Core",
             fileName = "pocketdev-core-arm64-2026.09.5.tar.zst",
@@ -2059,12 +1879,6 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
             fileName = "pocketdev-android-arm64-2026.09.1.tar.zst",
             sha256 = "01bea058ebcb17416d1eb08c0211b3782da3228eb3c8348eb3719f2d61dd3ec6",
             compressedBytes = 569_652_007L,
-        )
-        private val DSH_BUNDLE = RuntimeBundle(
-            label = "DeepSeek Harness",
-            fileName = "pocketdev-dsh-arm64-2026.09.1.tar.zst",
-            sha256 = "88e6a23ba74e1cd74a2c923b7e0d6bd78ba4b7e5f8a9b649f12bf4ffe158cce5",
-            compressedBytes = 27_752_194L,
         )
         private const val MAX_TERMINAL_LINE = 500
         private const val MAX_COLLECTED_OUTPUT = 24_000

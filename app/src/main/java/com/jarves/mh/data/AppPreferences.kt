@@ -11,7 +11,6 @@ import com.jarves.mh.model.AndroidTemplate
 import com.jarves.mh.model.ProjectChat
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
-import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.projectSlug
 import com.jarves.mh.model.providersForAgent
 import org.json.JSONArray
@@ -130,11 +129,6 @@ class AppPreferences(private val context: Context) {
         return "agent_conversation_${version}${agent.stableId}_${projectId}_$chatId"
     }
 
-    /** Pinned dsh version recorded when DeepSeek Harness was installed. */
-    var dshVersion: String
-        get() = preferences.getString("dsh_version", "") ?: ""
-        set(value) { preferences.edit().putString("dsh_version", value).apply() }
-
     var themeMode: String
         get() = preferences.getString("theme_mode", "dark") ?: "dark"
         set(value) { preferences.edit().putString("theme_mode", value).apply() }
@@ -237,7 +231,6 @@ class AppPreferences(private val context: Context) {
             .putString("provider_kind", profile.kind.name)
             .putString("provider_base_url", profile.baseUrl)
             .putString("provider_model", profile.model)
-            .putString("provider_dsh_api", profile.dshApi)
             .putString("provider_openrouter_order", profile.openRouterProviderOrder)
             .putBoolean("provider_openrouter_allow_fallbacks", profile.openRouterAllowFallbacks)
         if (agent != null) {
@@ -246,7 +239,6 @@ class AppPreferences(private val context: Context) {
                 .putString("${prefix}kind", profile.kind.name)
                 .putString("${prefix}base_url", profile.baseUrl)
                 .putString("${prefix}model", profile.model)
-                .putString("${prefix}dsh_api", profile.dshApi)
                 .putString("${prefix}openrouter_order", profile.openRouterProviderOrder)
                 .putBoolean("${prefix}openrouter_allow_fallbacks", profile.openRouterAllowFallbacks)
         }
@@ -283,19 +275,9 @@ class AppPreferences(private val context: Context) {
         val storedModel = storedKind?.let {
             preferences.getString("${sourcePrefix}model", it.defaultModel) ?: it.defaultModel
         }.orEmpty()
-        // Older builds copied the global Claude/Anthropic default into a new
-        // DeepSeek Harness profile. Treat that untouched, keyless placeholder
-        // as unconfigured so DeepSeek opens on its own official provider.
-        val legacyClaudeDefaultInDeepSeek = agent == AgentKind.DEEPSEEK_HARNESS &&
-            storedKind == ProviderKind.ANTHROPIC &&
-            !vault.contains(ProviderKind.ANTHROPIC.name) &&
-            storedBaseUrl == ProviderKind.ANTHROPIC.defaultBaseUrl &&
-            storedModel == ProviderKind.ANTHROPIC.defaultModel
         val kind = when {
             agent == null -> storedKind ?: ProviderKind.ANTHROPIC
-            agent == AgentKind.DEEPSEEK_HARNESS && (!hasAgentProfile || legacyClaudeDefaultInDeepSeek) -> ProviderKind.DEEPSEEK
             storedKind != null && storedKind in providersForAgent(agent) -> storedKind
-            agent == AgentKind.DEEPSEEK_HARNESS -> ProviderKind.DEEPSEEK
             else -> ProviderKind.ANTHROPIC
         }
         val useStoredValues = storedKind == kind
@@ -331,12 +313,6 @@ class AppPreferences(private val context: Context) {
             },
             model = model,
             hasSecret = vault.contains(kind.name),
-            dshApi = if (useStoredValues) {
-                preferences.getString("${sourcePrefix}dsh_api", defaultDshApiForProvider(kind))
-                    ?: defaultDshApiForProvider(kind)
-            } else {
-                defaultDshApiForProvider(kind)
-            },
             openRouterProviderOrder = if (useStoredValues) {
                 preferences.getString("${sourcePrefix}openrouter_order", "").orEmpty()
             } else {
@@ -640,7 +616,6 @@ class AppPreferences(private val context: Context) {
             "last_app_update_check_millis",
             "debug_update_manifest_url",
             "test_provider_defaults_version",
-            "dsh_version",
             "whats_new_seen_code",
             "backup_feature_seen",
         )

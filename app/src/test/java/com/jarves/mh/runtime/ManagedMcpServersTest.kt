@@ -16,7 +16,6 @@ class ManagedMcpServersTest {
         val source = JSONObject("""{"serverUrl":"https://example.invalid/mcp","headers":{"Authorization":"Bearer fixture"}}""")
         val claude = checkNotNull(nativeMcpConfig(AgentKind.CLAUDE_CODE, source))
         val agy = checkNotNull(nativeMcpConfig(AgentKind.ANTIGRAVITY, source))
-        val dsh = checkNotNull(nativeMcpConfig(AgentKind.DEEPSEEK_HARNESS, source))
         assertEquals("http", claude.getString("type"))
         assertEquals("https://example.invalid/mcp", claude.getString("url"))
         assertEquals("https://example.invalid/mcp", agy.getString("serverUrl"))
@@ -51,7 +50,6 @@ class ManagedMcpServersTest {
     }
 
     @Test fun importKeepsAgentSelectionAndRejectsUnexpectedTransports() {
-        val agents = setOf(AgentKind.DEEPSEEK_HARNESS)
         val entries = importMcpServers("""{"remote":{"url":"http://127.0.0.1:18791/mcp"}}""", agents)
         assertEquals(agents, entries.single().agents)
         assertTrue(entries.single().enabled)

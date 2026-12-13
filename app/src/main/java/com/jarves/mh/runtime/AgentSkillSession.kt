@@ -67,17 +67,14 @@ internal class AgentSkillSession private constructor(
                 val paths = mutableMapOf<String, String>()
                 val personal = when (kind) {
                     AgentKind.CLAUDE_CODE -> "/root/.claude/skills"
-                    AgentKind.DEEPSEEK_HARNESS -> "/root/.agents/skills"
                     AgentKind.ANTIGRAVITY -> "/root/.gemini/config/skills"
                 }
                 val competing = when (kind) {
                     AgentKind.CLAUDE_CODE -> listOf(".claude/skills")
-                    AgentKind.DEEPSEEK_HARNESS -> listOf(".agents/skills", ".dsh/skills")
                     AgentKind.ANTIGRAVITY -> listOf(".agents/skills", ".agent/skills")
                 }
                 val legacyPersonal = when (kind) {
                     AgentKind.CLAUDE_CODE -> emptyList()
-                    AgentKind.DEEPSEEK_HARNESS -> listOf("root/.dsh/skills")
                     AgentKind.ANTIGRAVITY -> listOf("root/.gemini/antigravity-cli/skills", "root/.gemini/skills")
                 }
                 for (skill in enabled) {
@@ -138,10 +135,6 @@ internal class AgentSkillSession private constructor(
                         binds += file to agyMcpPath
                         emptyList()
                     }
-                    AgentKind.DEEPSEEK_HARNESS -> {
-                        File(staging, "dsh-mcp.yaml").writeText(deepSeekMcpOverlay(servers))
-                        listOf("--patch", "$sessionPath/dsh-mcp.yaml")
-                    }
                 }
                 val status = if (reaEnabled) statusFile(context, kind) else null
                 return AgentSkillSession(staging, status, paths, binds, arguments)
@@ -165,6 +158,3 @@ internal fun mergeMcpConfigs(existing: String, incoming: Map<String, JSONObject>
     }
     return config.put("mcpServers", servers).toString()
 }
-
-internal fun deepSeekSkillMcp(name: String, server: JSONObject): String =
-    deepSeekMcpOverlay(mapOf(name to checkNotNull(nativeMcpConfig(AgentKind.DEEPSEEK_HARNESS, server))))

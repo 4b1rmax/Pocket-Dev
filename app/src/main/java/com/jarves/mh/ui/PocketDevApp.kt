@@ -224,8 +224,6 @@ import com.jarves.mh.model.ChangeItem
 import com.jarves.mh.model.ChatMessage
 import com.jarves.mh.model.ChatAttachment
 import com.jarves.mh.model.DevStack
-import com.jarves.mh.model.DEEPSEEK_HARNESS_PROVIDERS
-import com.jarves.mh.model.DSH_PROTOCOL_PROVIDERS
 import com.jarves.mh.model.DiffLine
 import com.jarves.mh.model.DiffLineType
 import com.jarves.mh.model.Project
@@ -235,7 +233,6 @@ import com.jarves.mh.model.AndroidTemplate
 import com.jarves.mh.model.ProjectChat
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
-import com.jarves.mh.model.inferredDshApiForUrl
 import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.model.WorkspaceEntry
@@ -1572,7 +1569,6 @@ private fun RuntimeSetupPromptScreen(
 
 private const val CORE_RUNTIME_DOWNLOAD_MB = 69
 private const val CLAUDE_RUNTIME_DOWNLOAD_MB = 72
-private const val DSH_RUNTIME_DOWNLOAD_MB = 27
 private const val AGY_RUNTIME_DOWNLOAD_MB = 40
 private const val PYTHON_RUNTIME_DOWNLOAD_MB = 55
 private const val ANDROID_RUNTIME_DOWNLOAD_MB = 570
@@ -1615,7 +1611,6 @@ private fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind):
     val total = CORE_RUNTIME_DOWNLOAD_MB +
         when (agent) {
             AgentKind.CLAUDE_CODE -> CLAUDE_RUNTIME_DOWNLOAD_MB
-            AgentKind.DEEPSEEK_HARNESS -> DSH_RUNTIME_DOWNLOAD_MB
             AgentKind.ANTIGRAVITY -> AGY_RUNTIME_DOWNLOAD_MB
         } +
         (if (DevStack.PYTHON in selected) PYTHON_RUNTIME_DOWNLOAD_MB else 0) +
@@ -1704,12 +1699,10 @@ private fun AgentChoiceRow(
 ) {
     val accent = when (agent) {
         AgentKind.CLAUDE_CODE -> Color(0xFFD97757)
-        AgentKind.DEEPSEEK_HARNESS -> Color(0xFF4D6BFE)
         AgentKind.ANTIGRAVITY -> Color(0xFF4285F4)
     }
     val mark = when (agent) {
         AgentKind.CLAUDE_CODE -> "CC"
-        AgentKind.DEEPSEEK_HARNESS -> "DS"
         AgentKind.ANTIGRAVITY -> "AG"
     }
     Row(
@@ -1738,23 +1731,6 @@ private fun AgentChoiceRow(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
                 )
-                if (agent == AgentKind.DEEPSEEK_HARNESS) {
-                    Spacer(Modifier.width(7.dp))
-                    Surface(
-                        color = PocketOrange.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text(
-                            recommendedLabel,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            color = PocketOrange,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
             }
             Spacer(Modifier.height(1.dp))
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2766,7 +2742,6 @@ private fun ProviderSetupScreen(
     var selected by rememberSaveable { mutableStateOf(initial.kind) }
     var baseUrl by rememberSaveable { mutableStateOf(initial.baseUrl.ifBlank { initial.kind.defaultBaseUrl }) }
     var model by rememberSaveable { mutableStateOf(initial.model.ifBlank { initial.kind.defaultModel }) }
-    var dshApi by rememberSaveable { mutableStateOf(initial.dshApi.ifBlank { "anthropic-messages" }) }
     var customHeaders by remember(agentKind, initial.customHeaders) { mutableStateOf(initial.customHeaders) }
     var apiKey by rememberSaveable { mutableStateOf("") }
     var showAgentPicker by rememberSaveable { mutableStateOf(false) }
@@ -2851,32 +2826,27 @@ private fun ProviderSetupScreen(
                     agentKind = agentKind,
                     baseUrl = baseUrl,
                     model = model,
-                    dshApi = dshApi,
                     apiKey = apiKey,
                     customHeaders = customHeaders,
                     onCustomHeaders = { customHeaders = it },
                     onBaseUrl = {
                         baseUrl = it
                         customHeaders = ""
-                        if (agentKind == AgentKind.DEEPSEEK_HARNESS && selected == ProviderKind.CUSTOM) {
-                            dshApi = inferredDshApiForUrl(it)
-                        }
                     },
                     onModel = { model = it },
-                    onDshApi = { dshApi = it },
                     onApiKey = { apiKey = it },
                     hasStoredSecret = initial.kind == selected && initial.hasSecret,
                     onDiscover = {
                         val url = if (selected.fixedBaseUrl) selected.defaultBaseUrl else baseUrl.trim()
-                        onDiscover(ProviderProfile(selected, url, model.trim(), dshApi = dshApi, customHeaders = customHeaders), apiKey)
+                        onDiscover(ProviderProfile(selected, url, model.trim(), customHeaders = customHeaders), apiKey)
                     },
                     onValidate = { models ->
                         val url = if (selected.fixedBaseUrl) selected.defaultBaseUrl else baseUrl.trim()
-                        onValidate(ProviderProfile(selected, url, model.trim(), dshApi = dshApi, customHeaders = customHeaders), apiKey, models)
+                        onValidate(ProviderProfile(selected, url, model.trim(), customHeaders = customHeaders), apiKey, models)
                     },
                     onSave = {
                         val url = if (selected.fixedBaseUrl) selected.defaultBaseUrl else baseUrl.trim()
-                        onSave(ProviderProfile(selected, url, model.trim(), dshApi = dshApi, customHeaders = customHeaders), apiKey)
+                        onSave(ProviderProfile(selected, url, model.trim(), customHeaders = customHeaders), apiKey)
                     },
                     onChangeAgent = { showAgentPicker = true },
                     onSkip = onSkip,
@@ -2886,70 +2856,7 @@ private fun ProviderSetupScreen(
     }
 }
 
-@Composable
-private fun DshApiProtocolPicker(selected: String, onSelected: (String) -> Unit) {
-    val options = listOf("anthropic-messages", "openai-completions", "openai-responses")
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(R.string.provider_gateway_protocol),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-        )
-        options.forEach { option ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { onSelected(option) }.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(19.dp)
-                        .border(
-                            width = if (selected == option) 2.dp else 1.dp,
-                            color = if (selected == option) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            shape = CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected == option) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(option, fontSize = 13.sp)
-            }
-        }
-        Text(
-            stringResource(R.string.provider_gateway_protocol_help),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp,
-        )
-    }
-}
-
-@Composable
-private fun StepDots(step: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(3) { index ->
-            Box(
-                Modifier.height(5.dp).weight(1f)
-                    .background(if (index <= step) PocketOrange else MaterialTheme.colorScheme.outlineVariant, CircleShape),
-            )
-        }
-    }
-}
-
-@Composable
-private fun DeviceCheckStep(context: Context, onContinue: () -> Unit) {
-    val activityManager = context.getSystemService(ActivityManager::class.java)
-    val memoryInfo = remember { ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo) }
-    val totalRamGb = memoryInfo.totalMem.toDouble() / 1_073_741_824.0
-    val totalRamLabel = String.format(java.util.Locale.US, "%.1f", totalRamGb)
-    val arm64 = supportsArm64Runtime(Build.SUPPORTED_ABIS, System.getProperty("os.arch"))
-    val compatible = arm64
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        BrandMark()
-        Text(stringResource(R.string.provider_device_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.provider_device_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        CheckRow(Icons.Default.Memory, stringResource(R.string.provider_memory), stringResource(R.string.provider_memory_mode, totalRamLabel, stringResource(if (totalRamGb >= 7.5) R.string.provider_full_mode else R.string.provider_lite_mode)), true)
-        CheckRow(Icons.Default.Code, stringResource(R.string.runtime_setup_processor), Build.SUPPORTED_ABIS.firstOrNull() ?: stringResource(R.string.provider_unknown), arm64)
+tring.provider_unknown), arm64)
         CheckRow(Icons.Default.Storage, "Android", stringResource(R.string.provider_android_version, Build.VERSION.RELEASE), true)
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
             Text(
@@ -3230,13 +3137,11 @@ private fun ProviderCredentialsStep(
     agentKind: AgentKind = AgentKind.CLAUDE_CODE,
     baseUrl: String,
     model: String,
-    dshApi: String = "anthropic-messages",
     apiKey: String,
     customHeaders: String,
     onCustomHeaders: (String) -> Unit,
     onBaseUrl: (String) -> Unit,
     onModel: (String) -> Unit,
-    onDshApi: (String) -> Unit = {},
     onApiKey: (String) -> Unit,
     hasStoredSecret: Boolean,
     onDiscover: suspend () -> ModelDiscoveryResult,
@@ -3408,7 +3313,6 @@ private fun ProviderCredentialsStep(
             Spacer(Modifier.height(5.dp))
             Text(
                 when {
-                    agentKind == AgentKind.DEEPSEEK_HARNESS -> stringResource(R.string.provider_endpoint_deepseek)
                     provider.protocol.name.startsWith("OPENAI") -> stringResource(R.string.provider_endpoint_translate)
                     else -> stringResource(R.string.provider_endpoint_claude)
                 },
@@ -3441,9 +3345,6 @@ private fun ProviderCredentialsStep(
                             statusDetails = null
                             models = emptyList()
                         }
-                    }
-                    if (agentKind == AgentKind.DEEPSEEK_HARNESS && provider in DSH_PROTOCOL_PROVIDERS && !provider.fixedProtocol) {
-                        DshApiProtocolPicker(selected = dshApi, onSelected = { onDshApi(it); status = null })
                     }
                     OutlinedTextField(
                         apiKey,

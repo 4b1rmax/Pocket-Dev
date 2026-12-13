@@ -169,15 +169,6 @@ internal fun nativeMcpConfig(kind: AgentKind, config: JSONObject): JSONObject? {
     val result = JSONObject(config.toString())
     val transport = mcpTransport(config)
     if (transport == null) return result.takeIf { kind == AgentKind.CLAUDE_CODE }
-    if (kind == AgentKind.DEEPSEEK_HARNESS) {
-        val settings = JSONObject().put("transport", if (transport == McpTransport.HTTP) "streamable-http" else "stdio")
-        val fields = if (transport == McpTransport.HTTP) listOf("url", "headers") else listOf("command", "args", "env", "cwd")
-        for (field in fields) {
-            val value = if (field == "url") result.optString("url").ifBlank { result.optString("serverUrl") } else result.opt(field)
-            if (value != null) settings.put(field, value)
-        }
-        return settings
-    }
     if (transport == McpTransport.HTTP) {
         val endpoint = result.optString("url").ifBlank { result.optString("serverUrl") }
         result.remove("url")
@@ -191,14 +182,6 @@ internal fun nativeMcpConfig(kind: AgentKind, config: JSONObject): JSONObject? {
         result.remove("type")
     }
     return result
-}
-
-internal fun deepSeekMcpOverlay(servers: Map<String, JSONObject>): String {
-    val entries = servers.map { (name, config) ->
-        JSONObject().put("id", "mh-mcp-$name").put("name", "@deepseek-ai/dsh-mcp-client")
-            .put("config", JSONObject(config.toString()).put("serverName", name))
-    }
-    return JSONArray().put(JSONObject().put("insert", JSONArray(entries))).toString(2)
 }
 
 /**

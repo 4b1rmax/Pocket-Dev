@@ -27,10 +27,4 @@ class RuntimeCompatibilityTest {
         assertFalse(supportsArm64Runtime(arrayOf("armeabi-v7a"), "armv7l"))
     }
 
-    @Test
-    fun onlyOffersDeepSeekHarnessVersionValidatedForThisBuild() {
-        assertTrue(isSupportedDshVersion(RuntimeInstaller.DSH_VERSION))
-        assertFalse(isSupportedDshVersion("0.2.0-rc.2"))
-        assertFalse(isSupportedDshVersion(""))
-    }
 }
