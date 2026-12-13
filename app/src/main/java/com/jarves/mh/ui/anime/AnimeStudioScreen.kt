@@ -124,10 +124,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
-import androidx.compose.ui.graphics.drawscope.drawContext
-import androidx.compose.ui.graphics.drawscope.drawPath
-import androidx.compose.ui.graphics.drawscope.fill
-import androidx.compose.ui.graphics.drawscope.stroke
 
 /**
  * Anime Studio Screen — Live AI Anime Studio with:
