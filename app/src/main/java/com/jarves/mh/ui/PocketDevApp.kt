@@ -2569,6 +2569,7 @@ private fun RootScreenHost(
                     onPing = viewModel::pingApi,
                     onToggleTheme = viewModel::toggleTheme,
                     onInstallUpdate = viewModel::installAppUpdate,
+                    onOpenAnimeStudio = viewModel::openAnimeStudio,
                 )
                 RootScreen.AGENT -> AgentScreen(
                     state = state,
@@ -3598,6 +3599,7 @@ private fun ProjectsScreen(
     onPing: () -> Unit,
     onToggleTheme: () -> Unit,
     onInstallUpdate: () -> Unit,
+    onOpenAnimeStudio: (String) -> Unit,
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
@@ -3855,6 +3857,7 @@ private fun ProjectsScreen(
                         onOpen = { onOpen(project) },
                         onRename = { onRenameProject(project.id, it) },
                         onDelete = { onDeleteProject(project.id) },
+                        onOpenAnimeStudio = { viewModel.openAnimeStudio(it) },
                     )
                 }
             }
@@ -4212,6 +4215,7 @@ private fun ProjectCard(
     onOpen: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
+    onOpenAnimeStudio: (String) -> Unit,
 ) {
     var menuOpen by rememberSaveable(project.id) { mutableStateOf(false) }
     var showRename by rememberSaveable(project.id) { mutableStateOf(false) }
@@ -4273,7 +4277,7 @@ private fun ProjectCard(
                     DropdownMenuItem(
                         text = { Text("Open Anime Studio") },
                         leadingIcon = { Icon(Icons.Default.Image, null) },
-                        onClick = { menuOpen = false; viewModel.openAnimeStudio(project.rootPath) },
+                        onClick = { menuOpen = false; onOpenAnimeStudio(project.rootPath) },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.ws_rename_project)) },

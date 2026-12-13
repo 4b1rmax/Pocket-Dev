@@ -158,7 +158,7 @@ fun AnimeStudioScreen(
     var projectDurationMs by remember { mutableStateOf(30000L) } // 30s default
 
     // Sketch canvas state
-    var strokePaths by remember { mutableStateListOf<StrokePath>() }
+    var strokePaths by remember { mutableStateListOf<StrokePath>() as MutableList<StrokePath> }
     var currentStroke by remember { mutableStateOf<StrokePath?>(null) }
     var selectedColor by remember { mutableStateOf(Color(0xFF000000)) }
     var strokeWidth by remember { mutableStateOf(4f) }
@@ -842,5 +842,4 @@ object AndroidCanvasRenderer {
         bitmap.copyPixelsFromBuffer(byteArray.asByteBuffer())
         return bitmap
     }
-}
 }
