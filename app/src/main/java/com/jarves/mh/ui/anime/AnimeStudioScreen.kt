@@ -7,6 +7,7 @@ import android.graphics.Paint as AndroidPaint
 import android.graphics.Path as AndroidPath
 import android.graphics.PointF
 import android.net.Uri
+import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -217,25 +218,24 @@ fun AnimeStudioScreen(
     fun startFileObserver() {
         fileObserverJob.value?.cancel()
         fileObserverJob.value = scope.launch(Dispatchers.IO) {
-            try {
-                val observer = android.os.FileObserver(
-                    projectPath,
-                    android.os.FileObserver.CLOSE_WRITE or
-                        android.os.FileObserver.MOVED_TO or
-                        android.os.FileObserver.CREATE or
-                        android.os.FileObserver.DELETE
-                ) { event, path ->
-                    handler.post {
-                        renderPreviewFrame()
-                    }
+            val observer = FileObserver(
+                projectPath,
+                FileObserver.CLOSE_WRITE or
+                    FileObserver.MOVED_TO or
+                    FileObserver.CREATE or
+                    FileObserver.DELETE
+            ) { event, path ->
+                handler.post {
+                    renderPreviewFrame()
                 }
-                observer.startWatching()
+            }
+            observer.startWatching()
+            try {
                 while (isActive) {
                     kotlinx.coroutines.delay(1000)
                 }
+            } finally {
                 observer.stopWatching()
-            } catch (e: Exception) {
-                Log.e("AnimeStudio", "FileObserver error", e)
             }
         }
     }
@@ -243,17 +243,34 @@ fun AnimeStudioScreen(
     fun createGitCheckpoint() {
         scope.launch(Dispatchers.IO) {
             try {
-                val git = WorkspaceGit(
-                    com.jarves.mh.runtime.RuntimeInstaller(context),
-                    context.cacheDir
-                )
+                val installer = com.jarves.mh.runtime.RuntimeInstaller(context)
+                val git = WorkspaceGit(installer, context.cacheDir)
                 val workspace = File(projectPath)
                 val guestPath = "/workspace/${File(projectPath).name}"
-                git.git(workspace, guestPath, listOf("add", "-A"), 1024 * 1024)
-                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-                git.git(workspace, guestPath, listOf("commit", "-m", "Checkpoint: $timestamp"), 1024 * 1024)
-                lastCheckpoint = timestamp
-                handler.post { showGitUndoToast = true }
+                // Use a generic git command executor
+                val runtime = installer.installedRuntime()
+                val logFile = File(context.cacheDir, "anime-git-${System.nanoTime()}.log")
+                try {
+                    val process = installer.process(
+                        runtime.proot, runtime.rootfs, workspace, emptyMap(),
+                        listOf("/usr/bin/git", "add", "-A"),
+                        guestPath, outputFile = logFile
+                    )
+                    process.waitFor()
+
+                    val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                    val process2 = installer.process(
+                        runtime.proot, runtime.rootfs, workspace, emptyMap(),
+                        listOf("/usr/bin/git", "commit", "-m", "Checkpoint: $timestamp"),
+                        guestPath, outputFile = logFile
+                    )
+                    process2.waitFor()
+
+                    lastCheckpoint = timestamp
+                    handler.post { showGitUndoToast = true }
+                } finally {
+                    logFile.delete()
+                }
             } catch (e: Exception) {
                 Log.e("AnimeStudio", "Git checkpoint failed", e)
             }
@@ -263,16 +280,25 @@ fun AnimeStudioScreen(
     fun undoLastCheckpoint() {
         scope.launch(Dispatchers.IO) {
             try {
-                val git = WorkspaceGit(
-                    com.jarves.mh.runtime.RuntimeInstaller(context),
-                    context.cacheDir
-                )
+                val installer = com.jarves.mh.runtime.RuntimeInstaller(context)
                 val workspace = File(projectPath)
                 val guestPath = "/workspace/${File(projectPath).name}"
-                git.git(workspace, guestPath, listOf("reset", "--hard", "HEAD~1"), 1024 * 1024)
-                handler.post {
-                    renderPreviewFrame()
-                    showGitUndoToast = true
+                val runtime = installer.installedRuntime()
+                val logFile = File(context.cacheDir, "anime-git-${System.nanoTime()}.log")
+                try {
+                    val process = installer.process(
+                        runtime.proot, runtime.rootfs, workspace, emptyMap(),
+                        listOf("/usr/bin/git", "reset", "--hard", "HEAD~1"),
+                        guestPath, outputFile = logFile
+                    )
+                    process.waitFor()
+
+                    handler.post {
+                        renderPreviewFrame()
+                        showGitUndoToast = true
+                    }
+                } finally {
+                    logFile.delete()
                 }
             } catch (e: Exception) {
                 Log.e("AnimeStudio", "Git undo failed", e)
@@ -301,6 +327,9 @@ fun AnimeStudioScreen(
         renderPreviewFrame()
         startFileObserver()
         createGitCheckpoint()
+    }
+
+    DisposableEffect(Unit) {
         onDispose {
             fileObserverJob.value?.cancel()
         }
@@ -326,7 +355,9 @@ fun AnimeStudioScreen(
                 }
             }
         }
-        onDispose { job.cancel() }
+        DisposableEffect(isPlaying) {
+            onDispose { job.cancel() }
+        }
     }
 
     // ──────────────────────────────────────────────────────────────────
