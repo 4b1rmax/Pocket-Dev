@@ -2856,7 +2856,32 @@ private fun ProviderSetupScreen(
     }
 }
 
-tring.provider_unknown), arm64)
+@Composable
+private fun StepDots(step: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(3) { index ->
+            Box(
+                Modifier.height(5.dp).weight(1f)
+                    .background(if (index <= step) PocketOrange else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeviceCheckStep(context: Context, onContinue: () -> Unit) {
+    val activityManager = context.getSystemService(ActivityManager::class.java)
+    val memoryInfo = remember { ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo) }
+    val totalRamGb = memoryInfo.totalMem.toDouble() / 1_073_741_824.0
+    val totalRamLabel = String.format(java.util.Locale.US, "%.1f", totalRamGb)
+    val arm64 = supportsArm64Runtime(Build.SUPPORTED_ABIS, System.getProperty("os.arch"))
+    val compatible = arm64
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        BrandMark()
+        Text(stringResource(R.string.provider_device_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.provider_device_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CheckRow(Icons.Default.Memory, stringResource(R.string.provider_memory), stringResource(R.string.provider_memory_mode, totalRamLabel, stringResource(if (totalRamGb >= 7.5) R.string.provider_full_mode else R.string.provider_lite_mode)), true)
+        CheckRow(Icons.Default.Code, stringResource(R.string.runtime_setup_processor), Build.SUPPORTED_ABIS.firstOrNull() ?: stringResource(R.string.provider_unknown), arm64)
         CheckRow(Icons.Default.Storage, "Android", stringResource(R.string.provider_android_version, Build.VERSION.RELEASE), true)
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
             Text(
