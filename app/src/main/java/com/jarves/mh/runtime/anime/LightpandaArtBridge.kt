@@ -63,7 +63,7 @@ class LightpandaArtBridge(
             )
             pb.redirectErrorStream(true)
             process = pb.start()
-            Log.i(TAG, "Lightpanda started on port $cdpPort (PID=${process?.pid()})")
+            Log.i(TAG, "Lightpanda started on port $cdpPort (PID=${process.pid})")
             Thread.sleep(1500) // give it a moment to bind
             isHealthy()
         } catch (e: Exception) {
@@ -125,16 +125,18 @@ class LightpandaArtBridge(
 
         // Build JSON payload (SD WebUI / ComfyUI compatible subset)
         val payload = Json { ignoreUnknownKeys = true }.encodeToString(
-            mapOf(
-                "prompt" to prompt,
-                "negative_prompt" to negative,
-                "width" to width,
-                "height" to height,
-                "steps" to steps,
-                "cfg_scale" to cfgScale,
-                "sampler_name" to "DPM++ 2M Karras",
-                "batch_size" to 1,
-                "save_images" to true,
+            kotlinx.serialization.json.JsonObject(
+                mapOf(
+                    "prompt" to kotlinx.serialization.json.JsonPrimitive(prompt),
+                    "negative_prompt" to kotlinx.serialization.json.JsonPrimitive(negative),
+                    "width" to kotlinx.serialization.json.JsonPrimitive(width),
+                    "height" to kotlinx.serialization.json.JsonPrimitive(height),
+                    "steps" to kotlinx.serialization.json.JsonPrimitive(steps),
+                    "cfg_scale" to kotlinx.serialization.json.JsonPrimitive(cfgScale),
+                    "sampler_name" to kotlinx.serialization.json.JsonPrimitive("DPM++ 2M Karras"),
+                    "batch_size" to kotlinx.serialization.json.JsonPrimitive(1),
+                    "save_images" to kotlinx.serialization.json.JsonPrimitive(true),
+                )
             )
         )
 
@@ -195,6 +197,6 @@ class LightpandaArtBridge(
             file.outputStream().use { it.write(bytes) }
         }
         Log.i(TAG, "Saved asset: ${file.absolutePath} (${file.length()} bytes)")
-        file
+        return file
     }
 }

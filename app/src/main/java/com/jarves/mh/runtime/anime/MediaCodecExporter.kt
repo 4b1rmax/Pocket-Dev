@@ -1,8 +1,11 @@
 package com.jarves.mh.runtime.anime
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -73,17 +76,16 @@ class MediaCodecExporter {
             // In production, you'd use EGL + OpenGL ES to render directly to the encoder surface.
             // Here we use the simpler approach: decode PNG -> copy to encoder input buffer.
             // This is slower but avoids EGL complexity.
-            val decoder = android.graphics.BitmapFactory
             var presentationTimeUs = 0L
             val frameDurationUs = (1_000_000L / fps)
 
             for ((i, frameFile) in frameFiles.withIndex()) {
-                val bitmap = decoder.decodeFile(frameFile.absolutePath)
+                val bitmap = BitmapFactory.decodeFile(frameFile.absolutePath)
                 if (bitmap == null) continue
 
                 // Scale if needed
                 val scaled = if (bitmap.width != width || bitmap.height != height) {
-                    android.graphics.Bitmap.createScaledBitmap(bitmap, width, height, true)
+                    Bitmap.createScaledBitmap(bitmap, width, height, true)
                 } else bitmap
 
                 // Feed to encoder via input surface (requires API 23+)
@@ -123,11 +125,11 @@ class MediaCodecExporter {
         quality: Int = 100,
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val bitmap = android.graphics.BitmapFactory.decodeFile(inputPng.absolutePath)
+            val bitmap = BitmapFactory.decodeFile(inputPng.absolutePath)
             if (bitmap == null) return@withContext false
             outputWebP.parentFile?.mkdirs()
             val out = FileOutputStream(outputWebP)
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.WEBP_LOSSLESS, quality, out)
+            bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, quality, out)
             out.flush()
             out.close()
             bitmap.recycle()
@@ -148,13 +150,13 @@ class MediaCodecExporter {
         outputPng: File,
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val retriever = android.media.MediaMetadataRetriever()
+            val retriever = MediaMetadataRetriever()
             retriever.setDataSource(videoFile.absolutePath)
-            val bitmap = retriever.getFrameAtTime(timeMs * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            val bitmap = retriever.getFrameAtTime(timeMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             if (bitmap == null) return@withContext false
             outputPng.parentFile?.mkdirs()
             val out = FileOutputStream(outputPng)
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             out.flush()
             out.close()
             bitmap.recycle()
