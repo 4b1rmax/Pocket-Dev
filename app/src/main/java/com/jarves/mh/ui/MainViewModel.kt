@@ -3239,6 +3239,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun openAnimeStudio(projectPath: String) {
+        _state.update { it.copy(animeStudioProject = projectPath) }
+    }
+
     fun closeProject() {
         workspaceGitRefresh++
         _state.update { it.copy(workspaceGitStatus = emptyMap(), workspaceGitDiff = null) }

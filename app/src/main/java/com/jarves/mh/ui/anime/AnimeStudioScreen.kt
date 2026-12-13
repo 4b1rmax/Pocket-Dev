@@ -1,11 +1,10 @@
 package com.jarves.mh.ui.anime
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.Bitmap as AndroidBitmap
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint as AndroidPaint
+import android.graphics.Path as AndroidPath
 import android.graphics.PointF
 import android.net.Uri
 import android.os.Handler
@@ -15,8 +14,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.dragGestureFilter
-import androidx.compose.foundation.gestures.tapGestureFilter
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.tap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,7 +70,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,13 +79,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Bitmap as ComposeBitmap
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint as ComposePaint
-import androidx.compose.ui.graphics.Path as ComposePath
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PorterDuff
 import androidx.compose.ui.graphics.PorterDuffColorFilter
@@ -100,22 +97,14 @@ import androidx.compose.ui.graphics.drawscope.fill
 import androidx.compose.ui.graphics.drawscope.stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Measurable
-import androidx.compose.ui.layout.MeasurePolicy
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.px
 import androidx.compose.ui.unit.sp
@@ -180,7 +169,7 @@ fun AnimeStudioScreen(
     var showBrushSettings by remember { mutableStateOf(false) }
 
     // Preview frame
-    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previewBitmap by remember { mutableStateOf<AndroidBitmap?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
 
     // Git undo
@@ -414,20 +403,17 @@ fun AnimeStudioScreen(
                         }
                     } else {
                         previewBitmap?.let { bitmap ->
-                            val imageBitmap = bitmap.asImageBitmap()
+                            val composeBitmap = bitmap.asImageBitmap()
                             androidx.compose.foundation.layout.Box(
                                 Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                androidx.compose.ui.graphics.ImageBitmap.asComposeBitmap(imageBitmap)
-                                    .let { androidx.compose.ui.graphics.ImageBitmap ->
-                                        androidx.compose.foundation.Image(
-                                            bitmap = it,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentDescription = "Preview frame"
-                                        )
-                                    }
+                                androidx.compose.foundation.Image(
+                                    bitmap = composeBitmap,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentDescription = "Preview frame"
+                                )
                             }
                         } ?: Box(
                             Modifier.fillMaxSize(),
@@ -778,13 +764,13 @@ fun SketchCanvas(
         drawBehind {
             strokePaths.value.forEach { sp ->
                 if (sp.points.size < 2) return@forEach
-                val path = ComposePath()
+                val path = Path()
                 path.moveTo(sp.points[0].x, sp.points[0].y)
                 for (i in 1 until sp.points.size) {
                     val p = sp.points[i]
                     path.lineTo(p.x, p.y)
                 }
-                val paint = ComposePaint().apply {
+                val paint = Paint().apply {
                     color = sp.color
                     style = androidx.compose.ui.graphics.Paint.Style.Stroke
                     strokeWidth = sp.width
@@ -800,13 +786,13 @@ fun SketchCanvas(
         // Render current in-progress stroke
         currentStroke.value?.let { sp ->
             if (sp.points.size < 2) return@Canvas
-            val path = ComposePath()
+            val path = Path()
             path.moveTo(sp.points[0].x, sp.points[0].y)
             for (i in 1 until sp.points.size) {
                 val p = sp.points[i]
                 path.lineTo(p.x, p.y)
             }
-            val paint = ComposePaint().apply {
+            val paint = Paint().apply {
                 color = sp.color
                 style = androidx.compose.ui.graphics.Paint.Style.Stroke
                 strokeWidth = sp.width
@@ -849,13 +835,13 @@ object AndroidCanvasRenderer {
         timeMs: Long,
         width: Int,
         height: Int,
-    ): Bitmap {
+    ): AndroidBitmap {
         // Call JNI nativeRenderFrameRgba
         val byteArray = AnimeEngineBridge.nativeRenderFrameRgba(projectPath, timeMs, width, height)
         if (byteArray.size != width * height * 4) {
-            return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            return AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
         }
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
         bitmap.copyPixelsFromBuffer(byteArray.asByteBuffer())
         return bitmap
     }

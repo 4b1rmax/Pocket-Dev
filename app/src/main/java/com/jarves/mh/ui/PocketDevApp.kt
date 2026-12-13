@@ -2535,9 +2535,10 @@ private fun RootScreenHost(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                animeStudioProject != null -> AnimeStudioScreen(
-                    projectPath = animeStudioProject,
+            val openAnimeProject = animeStudioProject
+            if (openAnimeProject != null) {
+                AnimeStudioScreen(
+                    projectPath = openAnimeProject,
                     onBack = { animeStudioProject = null },
                     onOpenFile = { file ->
                         // Handle file open from anime studio
@@ -2546,7 +2547,8 @@ private fun RootScreenHost(
                         viewModel.sendPrompt(feedback)
                     }
                 )
-                screen == RootScreen.PROJECTS -> ProjectsScreen(
+            } else when (screen) {
+                RootScreen.PROJECTS -> ProjectsScreen(
                     state = state,
                     listState = projectsListState,
                     onOpen = viewModel::openProject,
@@ -2632,7 +2634,6 @@ private fun RootScreenHost(
                 )
             }
         }
-    }
     if (showQuickTerminal) {
         QuickTerminalSheet(
             onDismiss = { showQuickTerminal = false },
