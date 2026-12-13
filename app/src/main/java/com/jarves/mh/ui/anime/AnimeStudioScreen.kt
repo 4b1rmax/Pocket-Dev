@@ -104,6 +104,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.px
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.drawContext
+import androidx.compose.ui.graphics.drawscope.drawPath
+import androidx.compose.ui.graphics.drawscope.fill
+import androidx.compose.ui.graphics.drawscope.stroke
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.jarves.mh.BuildConfig
@@ -125,6 +129,51 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+
+// ──────────────────────────────────────────────────────────────────
+// Data classes and utilities
+// ──────────────────────────────────────────────────────────────────
+
+data class StrokePath(
+    val color: Color,
+    val width: Float,
+    val points: MutableList<PointF>,
+    val isEraser: Boolean = false,
+)
+
+enum class Tool { BRUSH, ERASER, SELECT }
+
+// ──────────────────────────────────────────────────────────────────
+// AndroidCanvasRenderer — Renders frame via JNI on background thread
+// ──────────────────────────────────────────────────────────────────
+
+object AndroidCanvasRenderer {
+    @Volatile
+    private var renderJob: kotlinx.coroutines.Job? = null
+
+    fun renderFrame(
+        projectPath: String,
+        timeMs: Long,
+        width: Int,
+        height: Int,
+    ): AndroidBitmap {
+        // Call JNI nativeRenderFrameRgba
+        val byteArray = AnimeEngineBridge.nativeRenderFrameRgba(projectPath, timeMs, width, height)
+        if (byteArray.size != width * height * 4) {
+            return AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
+        }
+        val bitmap = AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
+        bitmap.copyPixelsFromBuffer(byteArray.asByteBuffer())
+        return bitmap
+    }
+}
+
+fun formatTime(ms: Long): String {
+    val totalSeconds = ms / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
+}
 
 /**
  * Anime Studio Screen — Live AI Anime Studio with:
