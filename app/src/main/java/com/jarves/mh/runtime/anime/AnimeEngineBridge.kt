@@ -128,18 +128,16 @@ object AnimeEngineBridge {
         outWav: String
     ): String
 
-    companion object {
-        /** Load the native library explicitly (called automatically on first use). */
-        fun load(): Boolean {
-            if (!sLoaded) {
-                try {
-                    System.loadLibrary("anime_engine")
-                    sLoaded = true
-                } catch (e: UnsatisfiedLinkError) {
-                    Log.e(TAG, "Failed to load libanime_engine.so", e)
-                }
+    /** Load the native library explicitly (called automatically on first use). */
+    fun load(): Boolean {
+        if (!sLoaded) {
+            try {
+                System.loadLibrary("anime_engine")
+                sLoaded = true
+            } catch (e: UnsatisfiedLinkError) {
+                Log.e(TAG, "Failed to load libanime_engine.so", e)
             }
-            return sLoaded
         }
+        return sLoaded
     }
 }

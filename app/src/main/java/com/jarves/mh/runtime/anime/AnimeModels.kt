@@ -225,6 +225,6 @@ object AnimeJson {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun <T> toJson(value: T): String = json.encodeToString(value)
-    fun <T> fromJson(jsonString: String, type: kotlinx.serialization.KSerializer<T>): T =
-        json.decodeFromString(type, jsonString)
+    inline fun <reified T> fromJson(jsonString: String): T =
+        json.decodeFromString<T>(jsonString)
 }
