@@ -222,9 +222,8 @@ data class CharactersFile(
 
 // JSON helper object
 object AnimeJson {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    fun <T> toJson(value: T): String = json.encodeToString(value)
-    inline fun <reified T> fromJson(jsonString: String): T =
-        json.decodeFromString<T>(jsonString)
+    inline fun <reified T> toJson(value: T): String = json.encodeToString(value)
+    inline fun <reified T> fromJson(jsonString: String): T = json.decodeFromString(jsonString)
 }
