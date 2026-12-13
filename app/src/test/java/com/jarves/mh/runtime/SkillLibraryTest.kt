@@ -3,7 +3,6 @@ package com.jarves.mh.runtime
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,12 +81,9 @@ class SkillLibraryTest {
         }
     }
 
-    @Test fun deepSeekUsesTheSdkInsertOverlay() {
-        val settings = JSONArray(deepSeekSkillMcp("rea", JSONObject().put("command", "node")))
-        val entry = settings.getJSONObject(0).getJSONArray("insert").getJSONObject(0)
-        assertEquals("@deepseek-ai/dsh-mcp-client", entry.getString("name"))
-        assertEquals("stdio", entry.getJSONObject("config").getString("transport"))
-        assertEquals("rea", entry.getJSONObject("config").getString("serverName"))
+    @Test fun reaSkillMcpOverlayKeepsCommand() {
+        val merged = JSONObject(mergeSkillMcp("", "rea", JSONObject().put("command", "node")))
+        assertEquals("node", merged.getJSONObject("mcpServers").getJSONObject("rea").getString("command"))
     }
 
     private fun zip(vararg entries: Pair<String, String>): File {

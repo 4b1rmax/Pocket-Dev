@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ManagedMcpServersTest {
+    private val agents = setOf(AgentKind.CLAUDE_CODE, AgentKind.ANTIGRAVITY)
     @Test fun convertsSharedHttpToEachNativeFormatAndKeepsItsHeaders() {
         val source = JSONObject("""{"serverUrl":"https://example.invalid/mcp","headers":{"Authorization":"Bearer fixture"}}""")
         val claude = checkNotNull(nativeMcpConfig(AgentKind.CLAUDE_CODE, source))
@@ -20,28 +21,20 @@ class ManagedMcpServersTest {
         assertEquals("https://example.invalid/mcp", claude.getString("url"))
         assertEquals("https://example.invalid/mcp", agy.getString("serverUrl"))
         assertFalse(agy.has("type"))
-        assertEquals("streamable-http", dsh.getString("transport"))
-        for (config in listOf(claude, agy, dsh)) {
+        for (config in listOf(claude, agy)) {
             assertEquals("Bearer fixture", config.getJSONObject("headers").getString("Authorization"))
         }
     }
 
-    @Test fun deepSeekCanAddTwoServersInTheSameOverlay() {
-        val local = JSONObject("""{"command":"node","args":["file name.cjs",""],"env":{"LABEL":"hello world"}}""")
-        val remote = JSONObject("""{"url":"https://example.invalid/mcp","type":"http"}""")
-        val all = mapOf(
-            "local" to checkNotNull(nativeMcpConfig(AgentKind.DEEPSEEK_HARNESS, local)),
-            "remote" to checkNotNull(nativeMcpConfig(AgentKind.DEEPSEEK_HARNESS, remote)),
-        )
-        val entries = JSONArray(deepSeekMcpOverlay(all)).getJSONObject(0).getJSONArray("insert")
-        val localConfig = entries.getJSONObject(0).getJSONObject("config")
-        val remoteConfig = entries.getJSONObject(1).getJSONObject("config")
-        assertEquals("local", localConfig.getString("serverName"))
-        assertEquals("stdio", localConfig.getString("transport"))
-        assertEquals("", localConfig.getJSONArray("args").getString(1))
-        assertEquals("hello world", localConfig.getJSONObject("env").getString("LABEL"))
-        assertEquals("remote", remoteConfig.getString("serverName"))
-        assertEquals("streamable-http", remoteConfig.getString("transport"))
+    @Test fun convertsSharedStdioToEachNativeFormatAndKeepsItsEnv() {
+        val source = JSONObject("""{"command":"node","args":["file name.cjs",""],"env":{"LABEL":"hello world"}}""")
+        val claude = checkNotNull(nativeMcpConfig(AgentKind.CLAUDE_CODE, source))
+        val agy = checkNotNull(nativeMcpConfig(AgentKind.ANTIGRAVITY, source))
+        assertEquals("stdio", claude.getString("type"))
+        assertEquals("", claude.getJSONArray("args").getString(1))
+        assertEquals("hello world", claude.getJSONObject("env").getString("LABEL"))
+        assertFalse(agy.has("type"))
+        assertEquals("hello world", agy.getJSONObject("env").getString("LABEL"))
     }
 
     @Test fun migratesExistingClaudeEntriesWithTheirOriginalScopeAndPermissions() {
