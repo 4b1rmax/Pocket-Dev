@@ -40,10 +40,13 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 36
-          ndk-version: r28b
-          build-tools: 35.0.0
-          cmake-version: 3.22.1
+          accept-android-sdk-licenses: true
+          packages: >-
+            platforms;android-36
+            build-tools;35.0.0
+            platform-tools
+            ndk;28.2.13676358
+            cmake;3.22.1
 
       - name: Cache Gradle wrapper
         uses: actions/cache@v4
@@ -94,8 +97,13 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 36
-          ndk-version: r28b
+          accept-android-sdk-licenses: true
+          packages: >-
+            platforms;android-36
+            build-tools;35.0.0
+            platform-tools
+            ndk;28.2.13676358
+            cmake;3.22.1
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
