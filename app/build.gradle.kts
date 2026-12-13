@@ -266,6 +266,11 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.yaml:snakeyaml:2.4")
     implementation("com.github.luben:zstd-jni:1.5.7-12@aar")
+    // Media3 for zero-FFmpeg export + transformer (auto-ducking)
+    implementation("androidx.media3:media3-exporter:1.6.1")
+    implementation("androidx.media3:media3-transformer:1.6.1")
+    implementation("androidx.media3:media3-effect:1.6.1")
+    implementation("androidx.media3:media3-common:1.6.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250107")
