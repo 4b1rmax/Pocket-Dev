@@ -277,6 +277,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import com.jarves.mh.R
 import com.jarves.mh.network.ReaTarget
+import com.jarves.mh.ui.anime.AnimeStudioScreen
 import com.jarves.mh.ui.theme.AppLanguage
 import com.jarves.mh.ui.theme.AppThemeMode
 import androidx.compose.material.icons.filled.SmartToy
@@ -288,6 +289,9 @@ private enum class RootScreen(@StringRes val labelRes: Int, val icon: ImageVecto
     AGENT(R.string.tab_agent, Icons.Default.SmartToy),
     SETTINGS(R.string.tab_settings, Icons.Default.Settings),
 }
+
+// Internal screen for Anime Studio (not in bottom nav)
+private object AnimeStudioScreenKey
 private enum class WorkspaceTab(@StringRes val labelRes: Int, val icon: ImageVector) {
     CHAT(R.string.tab_chat, Icons.Default.AutoAwesome),
     FILES(R.string.tab_files, Icons.Default.Folder),
@@ -2484,6 +2488,7 @@ private fun RootScreenHost(
 ) {
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
     var showQuickTerminal by rememberSaveable { mutableStateOf(false) }
+    var animeStudioProject by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (state.showWhatsNew) {
         WhatsNewDialog(onDismiss = viewModel::dismissWhatsNew)
@@ -2530,8 +2535,18 @@ private fun RootScreenHost(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when (screen) {
-                RootScreen.PROJECTS -> ProjectsScreen(
+            when {
+                animeStudioProject != null -> AnimeStudioScreen(
+                    projectPath = animeStudioProject,
+                    onBack = { animeStudioProject = null },
+                    onOpenFile = { file ->
+                        // Handle file open from anime studio
+                    },
+                    onSendFeedback = { feedback ->
+                        viewModel.sendPrompt(feedback)
+                    }
+                )
+                screen == RootScreen.PROJECTS -> ProjectsScreen(
                     state = state,
                     listState = projectsListState,
                     onOpen = viewModel::openProject,
@@ -4246,6 +4261,16 @@ private fun ProjectCard(
             Box {
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.ws_project_options)) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.ws_rename_project)) },
+                        leadingIcon = { Icon(Icons.Default.Edit, null) },
+                        onClick = { menuOpen = false; renameText = project.name; showRename = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Open Anime Studio") },
+                        leadingIcon = { Icon(Icons.Default.Image, null) },
+                        onClick = { menuOpen = false; viewModel.openAnimeStudio(project.rootPath) },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.ws_rename_project)) },
                         leadingIcon = { Icon(Icons.Default.Edit, null) },

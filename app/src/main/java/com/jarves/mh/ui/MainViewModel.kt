@@ -420,6 +420,7 @@ data class AppUiState(
     val appUpdateError: String? = null,
     val showWhatsNew: Boolean = false,
     val backupFeatureSeen: Boolean = true,
+    val animeStudioProject: String? = null,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
