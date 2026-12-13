@@ -90,10 +90,6 @@ import androidx.compose.ui.graphics.PorterDuffColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.drawContext
-import androidx.compose.ui.graphics.drawscope.drawPath
-import androidx.compose.ui.graphics.drawscope.fill
-import androidx.compose.ui.graphics.drawscope.stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -812,13 +808,6 @@ data class StrokePath(
 
 enum class Tool { BRUSH, ERASER, SELECT }
 
-fun formatTime(ms: Long): String {
-    val totalSeconds = ms / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
-}
-
 // ──────────────────────────────────────────────────────────────────
 // AndroidCanvasRenderer — Renders frame via JNI on background thread
 // ──────────────────────────────────────────────────────────────────
@@ -842,4 +831,11 @@ object AndroidCanvasRenderer {
         bitmap.copyPixelsFromBuffer(byteArray.asByteBuffer())
         return bitmap
     }
+}
+
+fun formatTime(ms: Long): String {
+    val totalSeconds = ms / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
 }
