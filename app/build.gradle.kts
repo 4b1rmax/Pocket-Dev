@@ -267,7 +267,6 @@ dependencies {
     implementation("org.yaml:snakeyaml:2.4")
     implementation("com.github.luben:zstd-jni:1.5.7-12@aar")
     // Media3 for zero-FFmpeg export + transformer (auto-ducking)
-    implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-effect:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
