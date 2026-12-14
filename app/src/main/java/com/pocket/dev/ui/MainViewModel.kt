@@ -4918,7 +4918,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 request.runtime.startSession(
                     request.project.id,
                     request.project.slug,
-                    request.project.kind,
                     request.prompt,
                     request.history,
                     request.provider,
@@ -5389,7 +5388,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             request.runtime.startSession(
                 request.project.id,
                 request.project.slug,
-                request.project.kind,
                 request.prompt,
                 request.history,
                 request.provider,
