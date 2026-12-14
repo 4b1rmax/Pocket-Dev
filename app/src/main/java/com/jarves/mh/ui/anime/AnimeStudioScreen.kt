@@ -99,7 +99,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -272,15 +274,17 @@ fun AnimeStudioScreen(
     fun startFileObserver() {
         fileObserverJob.value?.cancel()
         fileObserverJob.value = scope.launch(Dispatchers.IO) {
-            val observer = FileObserver(
-                projectPath,
+            val observer = object : FileObserver(
+                File(projectPath),
                 FileObserver.CLOSE_WRITE or
                     FileObserver.MOVED_TO or
                     FileObserver.CREATE or
                     FileObserver.DELETE
-            ) { event: Int, path: String? ->
-                handler.post {
-                    renderPreviewFrame()
+            ) {
+                override fun onEvent(event: Int, path: String?) {
+                    handler.post {
+                        renderPreviewFrame()
+                    }
                 }
             }
             observer.startWatching()
@@ -558,10 +562,11 @@ fun AnimeStudioScreen(
                                 )
                             }
                         }
-                    }.background(
-                        color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                    }
+                        .background(
+                            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .padding(8.dp)
                 }
 
@@ -617,7 +622,7 @@ fun AnimeStudioScreen(
                         }
                     )
                     ToolButton(
-                        icon = Icons.Default.Check,
+                        icon = Icons.Default.Save,
                         label = "Commit",
                         selected = false,
                         onClick = { createGitCheckpoint() }
@@ -654,7 +659,6 @@ fun AnimeStudioScreen(
         Box(
             Modifier
                 .fillMaxWidth()
-                .align(Alignment.BottomCenter)
                 .padding(bottom = 8.dp)
         ) {
             Card(
@@ -706,7 +710,6 @@ fun AnimeStudioScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
                     .padding(bottom = 200.dp)
             ) {
                 Card(
@@ -802,7 +805,7 @@ fun SketchCanvas(
                 awaitPointerEventScope {
                     val start = awaitFirstDown()
                     val points = mutableListOf<PointF>()
-                    points.add(PointF(start.x, start.y))
+                    points.add(start.position)
 
                     val stroke = StrokePath(
                         color = if (isEraserState.value) Color.Transparent else selectedColorState.value,
@@ -813,13 +816,17 @@ fun SketchCanvas(
                     onCurrentStrokeChangeState.value(stroke)
 
                     while (true) {
-                        val result = awaitPointerEvent()
-                        if (!result.changes.any { it.pressed }) break
-                        val pos = result.changes.last().position
-                        points.add(PointF(pos.x, pos.y))
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val change = event.changes.firstOrNull() ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        points.add(change.position)
 
                         val updatedStroke = stroke.copy(points = points.toMutableList())
                         onCurrentStrokeChangeState.value(updatedStroke)
+                        change.consume()
                     }
 
                     if (points.size >= 2) {
