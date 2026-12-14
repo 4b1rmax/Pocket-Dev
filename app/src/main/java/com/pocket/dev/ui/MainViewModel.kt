@@ -36,6 +36,7 @@ import com.pocket.dev.model.DevStack
 import com.pocket.dev.model.Project
 import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
+import com.pocket.dev.model.deriveProjectPath
 import com.pocket.dev.model.ProviderProfile
 import com.pocket.dev.model.RuntimeEvent
 import com.pocket.dev.model.ToolRequest
@@ -3277,7 +3278,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun consumeToast() = _state.update { it.copy(toastMessage = null) }
 
-    fun createProject(name: String) {
+    fun createProject(name: String, description: String? = null) {
         if (name.isBlank()) return
         if (_state.value.isRunning || _state.value.projectTerminalRunning || _state.value.androidBuildRunning) {
             _state.update { it.copy(toastMessage = str(R.string.vm_stop_before_new_project)) }
@@ -3288,11 +3289,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val slug = generateSequence(1) { it + 1 }
             .map { number -> if (number == 1) baseSlug else "$baseSlug-$number" }
             .first { it !in usedSlugs }
+        val rootPath = deriveProjectPath(slug, getApplication<Application>())
         val project = Project(
             name = name.trim(),
-            description = str(R.string.vm_starter_web_project),
-            language = "TypeScript",
+            description = description ?: str(R.string.vm_starter_web_project),
+            language = "",
             slug = slug,
+            rootPath = rootPath,
         )
         configureBridgeRoots(project.id, project.rootPath)
         val guestRoot = projectGuestRoot(project)
@@ -3328,6 +3331,75 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.saveProjectChats(project.id, listOf(firstChat))
         _state.update { it.copy(projectChats = listOf(firstChat), activeChatId = firstChat.id) }
         refreshProjectFiles()
+    }
+
+    fun deriveProjectPathForSlug(slug: String): String {
+        return deriveProjectPath(slug, getApplication<Application>())
+    }
+
+    fun bringExistingProject(folderUri: Uri, name: String, copyGitHub: Boolean, githubUrl: String? = null) {
+        if (_state.value.isRunning || _state.value.projectTerminalRunning || _state.value.androidBuildRunning) {
+            _state.update { it.copy(toastMessage = str(R.string.vm_stop_before_new_project)) }
+            return
+        }
+        val context = getApplication<Application>()
+        val baseSlug = projectSlug(name)
+        val usedSlugs = _state.value.projects.mapTo(mutableSetOf()) { it.slug }
+        val slug = generateSequence(1) { it + 1 }
+            .map { number -> if (number == 1) baseSlug else "$baseSlug-$number" }
+            .first { it !in usedSlugs }
+
+        // Take persistable permission on the folder URI
+        context.contentResolver.takePersistableUriPermission(
+            folderUri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        )
+
+        val project = Project(
+            name = name.trim(),
+            description = str(R.string.vm_existing_folder_project),
+            language = "",
+            slug = slug,
+            rootPath = folderUri.path ?: "",
+        )
+        configureBridgeRoots(project.id, project.rootPath)
+        val guestRoot = projectGuestRoot(project)
+        _state.update {
+            it.copy(
+                projects = listOf(project) + it.projects,
+                activeProject = project,
+                workspaceVisible = true,
+                messages = listOf(ChatMessage(fromUser = false, text = "Hi! Tell me what you want to build or change.")),
+                liveProcess = emptyList(),
+                liveThinking = false,
+                taskStartedAtMillis = null,
+                taskFinishedAtMillis = null,
+                changes = emptyList(),
+                workspaceFiles = emptyList(),
+                androidProjectDetected = false,
+                filesLoading = true,
+                projectTerminalLines = emptyList(),
+                projectTerminalLiveOutput = "",
+                projectTerminalRunning = false,
+                projectTerminalCwd = guestRoot,
+                projectTerminalCommand = null,
+                projectTerminalDraft = null,
+                pendingTerminalCommand = null,
+                suggestedProjectRoot = null,
+                previewReady = false,
+                previewUrl = null,
+            )
+        }
+        preferences.saveProjects(_state.value.projects)
+        File(context.filesDir, "workspaces/${project.id}").mkdirs()
+        val firstChat = ProjectChat(title = str(R.string.vm_new_chat))
+        preferences.saveProjectChats(project.id, listOf(firstChat))
+        _state.update { it.copy(projectChats = listOf(firstChat), activeChatId = firstChat.id) }
+        refreshProjectFiles()
+
+        if (copyGitHub && githubUrl.isNotBlank()) {
+            cloneGitHubRepository(githubUrl, project.rootPath)
+        }
     }
 
     fun importZipProject(uri: Uri) {

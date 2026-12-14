@@ -2290,6 +2290,7 @@ private fun RootScreenHost(
                         listState = projectsListState,
                         onOpen = viewModel::openProject,
                         onCreate = viewModel::createProject,
+                        onBringExisting = viewModel::bringExistingProject,
                         onImportZip = viewModel::importZipProject,
                         onCloneGit = viewModel::clonePublicGitRepository,
                         onStartGitHubLogin = viewModel::startGitHubLogin,
@@ -3308,7 +3309,8 @@ private fun ProjectsScreen(
     state: AppUiState,
     listState: LazyListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() },
     onOpen: (Project) -> Unit,
-    onCreate: (String) -> Unit,
+    onCreate: (String, String?) -> Unit,
+    onBringExisting: (Uri, String, Boolean, String?) -> Unit,
     onImportZip: (Uri) -> Unit,
     onCloneGit: (String) -> Unit,
     onStartGitHubLogin: () -> Unit,
@@ -3332,6 +3334,10 @@ private fun ProjectsScreen(
     var gitUrl by rememberSaveable { mutableStateOf("") }
     var repositorySearch by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
+    var bringExistingName by remember { mutableStateOf("") }
+    var bringExistingUri by remember { mutableStateOf<Uri?>(null) }
+    var showBringExistingDialog by remember { mutableStateOf(false) }
+    var createDescription by remember { mutableStateOf("") }
     val projects = state.projects
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -3339,6 +3345,13 @@ private fun ProjectsScreen(
     }
     val importZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onImportZip(uri)
+    }
+    val pickFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            bringExistingUri = uri
+            bringExistingName = ""
+            showBringExistingDialog = true
+        }
     }
     LaunchedEffect(state.appUpdate?.versionCode) {
         if (state.appUpdate != null) showUpdateDialog = true
@@ -3364,14 +3377,13 @@ private fun ProjectsScreen(
                 Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
+                    Button(
                         onClick = { showCreate = true },
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
@@ -3381,6 +3393,26 @@ private fun ProjectsScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.projects_new_project),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { pickFolderLauncher.launch(Unit) },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.projects_bring_existing),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
                             maxLines = 1,
@@ -3566,11 +3598,12 @@ private fun ProjectsScreen(
         }
     }
     if (showCreate) AlertDialog(
-        onDismissRequest = { showCreate = false },
+        onDismissRequest = { showCreate = false; createDescription = "" },
         title = { Text(stringResource(R.string.an_create_project)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.ws_project_name)) }, singleLine = true)
+                OutlinedTextField(createDescription, { createDescription = it }, label = { Text(stringResource(R.string.ws_project_description)) }, singleLine = true)
                 if (name.isNotBlank()) {
                     Text(
                         stringResource(R.string.ws_terminal_folder, "/workspace/${projectSlug(name)}"),
@@ -3584,14 +3617,62 @@ private fun ProjectsScreen(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onCreate(name)
+                    onCreate(name, if (createDescription.isBlank()) null else createDescription)
                     showCreate = false
                     name = ""
+                    createDescription = ""
                 },
                 enabled = name.isNotBlank(),
             ) { Text(stringResource(R.string.ws_create)) }
         },
-        dismissButton = { TextButton(onClick = { showCreate = false }) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = { showCreate = false; createDescription = "" }) { Text(stringResource(R.string.action_cancel)) } },
+    )
+    if (showBringExistingDialog) AlertDialog(
+        onDismissRequest = { showBringExistingDialog = false; bringExistingUri = null; bringExistingName = "" },
+        title = { Text(stringResource(R.string.projects_bring_existing)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = bringExistingUri?.path ?: "",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+                OutlinedTextField(bringExistingName, { bringExistingName = it }, label = { Text(stringResource(R.string.ws_project_name)) }, singleLine = true)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = false,
+                        onChecked = { },
+                    )
+                    Text(
+                        text = stringResource(R.string.projects_copy_github),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onBringExisting(
+                        bringExistingUri!!,
+                        bringExistingName,
+                        false, // copyGitHub - checkbox not wired yet
+                        null,
+                    )
+                    showBringExistingDialog = false
+                    bringExistingUri = null
+                    bringExistingName = ""
+                },
+                enabled = bringExistingName.isNotBlank() && bringExistingUri != null,
+            ) { Text(stringResource(R.string.ws_create)) }
+        },
+        dismissButton = { TextButton(onClick = { showBringExistingDialog = false; bringExistingUri = null; bringExistingName = "" }) { Text(stringResource(R.string.action_cancel)) } },
     )
     if (showGitDialog) AlertDialog(
         onDismissRequest = { if (!state.gitCloneRunning) showGitDialog = false },

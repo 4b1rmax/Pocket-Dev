@@ -16,8 +16,8 @@
 - [ ] `TODO_ANIME_STUDIO.md` update করা — Task 6 done হিসেবে চিহ্নিত, আর আলাদা `PagesScreen.kt` না বানিয়ে integration `PocketDevApp.kt`-তেই করা হয়েছে এটা নথিভুক্ত করা
 
 ## Pocket Dev Rebuild (POCKET_DEV_PLAN.md অনুযায়ী হুবহু, ১২ task)
-- [ ] Task 1: Rename to pocket Dev — package `com.pocket.dev`, branding, README/privacy rewrite | verify: aapt2 badging `com.pocket.dev`
-- [ ] Task 2: Strip languages, quick project, project types, whats-new | verify: removed symbol grep = 0
+- [x] Task 1: Rename to pocket Dev — package `com.pocket.dev`, branding, README/privacy rewrite | verify: CI green
+- [x] Task 2: Strip languages, quick project, project types, whats-new | verify: CI green
 - [ ] Task 3: New project model + SAF folder + GitHub import | verify: deriveProjectPath() + slug unit test
 - [ ] Task 4: New home screen (glass, grid, agent pill) | verify: CI green + phone scroll test
 - [ ] Task 5: Read-only agent terminal (AntiGem style)

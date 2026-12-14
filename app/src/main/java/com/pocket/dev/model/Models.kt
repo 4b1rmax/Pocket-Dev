@@ -182,6 +182,20 @@ fun projectSlug(name: String): String {
     return ascii.ifBlank { "project" }
 }
 
+/**
+ * Derives the on-device path for a project: /sdcard/Projects/<slug>,
+ * falling back to app-private storage if external storage isn't writable.
+ */
+fun deriveProjectPath(slug: String, context: android.content.Context): String {
+    val external = android.os.Environment.getExternalStorageDirectory()
+    val projectsDir = java.io.File(external, "Projects/$slug")
+    return if (projectsDir.parentFile.mkdirs() || projectsDir.parentFile.isDirectory) {
+        projectsDir.absolutePath
+    } else {
+        java.io.File(context.filesDir, "projects/$slug").absolutePath
+    }
+}
+
 data class QuickChatIdentity(val displayName: String, val slug: String)
 
 fun generateQuickChatIdentity(usedSlugs: Set<String>, random: Random = Random.Default): QuickChatIdentity {
