@@ -13,6 +13,9 @@ import androidx.core.view.WindowCompat
 
 val PocketPrimary = Color(0xFF8B5CF6)
 val PocketSecondary = Color(0xFF22D3EE)
+val PocketOrange = PocketPrimary
+val PocketBlue = PocketSecondary
+val PocketGreen = PocketSecondary
 val PocketBackground = Color(0xFF12101B)
 val PocketSurface = Color(0xFF1C1929)
 val PocketSurfaceVariant = Color(0xFF252036)
