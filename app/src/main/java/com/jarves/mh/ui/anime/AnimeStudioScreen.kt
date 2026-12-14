@@ -11,8 +11,6 @@ import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import androidx.compose.foundation.clip
-import androidx.compose.foundation.layout.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,6 +20,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +63,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -89,22 +89,18 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.drawBehind
-import androidx.compose.ui.graphics.drawscope.drawPath
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LocalDensity
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
-import androidx.compose.ui.input.pointer.awaitFirstDown
-import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitPointerEventScope
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -115,7 +111,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.px
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -368,13 +363,11 @@ fun AnimeStudioScreen(
     fun sendFeedback() {
         if (feedbackText.trim().isEmpty() || isSendingFeedback) return
         isSendingFeedback = true
-        scope.launch {
-            try {
-                onSendFeedback("[Anime Studio] $feedbackText")
-                feedbackText = ""
-            } finally {
-                isSendingFeedback = false
-            }
+        try {
+            onSendFeedback("[Anime Studio] $feedbackText")
+            feedbackText = ""
+        } finally {
+            isSendingFeedback = false
         }
     }
 
@@ -402,20 +395,15 @@ fun AnimeStudioScreen(
     }
 
     // Playback loop
-    LaunchedEffect(isPlaying) {
+    LaunchedEffect(isPlaying, playbackSpeed) {
         if (!isPlaying) return@LaunchedEffect
-        val job = scope.launch {
-            while (isPlaying) {
-                val frameDuration = (1000f / 24f / playbackSpeed).toLong() // 24fps base
-                kotlinx.coroutines.delay(frameDuration)
-                currentTimeMs += frameDuration.toLong()
-                if (currentTimeMs >= projectDurationMs) {
-                    currentTimeMs = 0
-                }
+        while (isPlaying) {
+            val frameDuration = (1000f / 24f / playbackSpeed).toLong() // 24fps base
+            kotlinx.coroutines.delay(frameDuration)
+            currentTimeMs += frameDuration
+            if (currentTimeMs >= projectDurationMs) {
+                currentTimeMs = 0
             }
-        }
-        DisposableEffect(isPlaying) {
-            onDispose { job.cancel() }
         }
     }
 
@@ -510,6 +498,7 @@ fun AnimeStudioScreen(
                                 textAlign = TextAlign.Center
                             )
                         }
+                    }
                 }
 
                 // Preview controls overlay
@@ -558,7 +547,7 @@ fun AnimeStudioScreen(
                             Spacer(Modifier.width(8.dp))
                             IconButton(
                                 onClick = { isPlaying = !isPlaying; if (!isPlaying) renderPreviewFrame() },
-                                colors = ButtonDefaults.iconButtonColors(
+                                colors = IconButtonDefaults.iconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.primaryContainer
                                 )
                             ) {
@@ -593,8 +582,8 @@ fun AnimeStudioScreen(
                         selectedColor = selectedColor,
                         strokeWidth = strokeWidth,
                         isEraser = isEraser,
-                        onStrokeChange = { newPaths -> strokePaths.clear(); strokePaths.addAll(newPaths) },
-                        onCurrentStrokeChange = { newStroke -> currentStroke = newStroke },
+                        onStrokeChange = { newPaths: List<StrokePath> -> strokePaths.clear(); strokePaths.addAll(newPaths) },
+                        onCurrentStrokeChange = { newStroke: StrokePath? -> currentStroke = newStroke },
                     )
                 }
 
@@ -631,7 +620,7 @@ fun AnimeStudioScreen(
                         icon = Icons.Default.Check,
                         label = "Commit",
                         selected = false,
-                        onClick = createGitCheckpoint
+                        onClick = { createGitCheckpoint() }
                     )
                     // Color picker toggle
                     ToolButton(
@@ -691,14 +680,14 @@ fun AnimeStudioScreen(
                             .height(48.dp)
                             .fillMaxWidth(),
                         singleLine = true,
-                        colors = TextFieldDefaults.textFieldColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                        colors = TextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         )
                     )
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = sendFeedback,
+                        onClick = { sendFeedback() },
                         enabled = !isSendingFeedback && feedbackText.trim().isNotEmpty(),
                         shape = RoundedCornerShape(24.dp)
                     ) {
@@ -790,14 +779,19 @@ fun ToolButton(
 @Composable
 fun SketchCanvas(
     modifier: Modifier,
-    strokePaths: MutableList<StrokePath>,
+    strokePaths: List<StrokePath>,
     currentStroke: StrokePath?,
     selectedColor: Color,
     strokeWidth: Float,
     isEraser: Boolean,
-    onStrokeChange: (MutableList<StrokePath>) -> Unit,
+    onStrokeChange: (List<StrokePath>) -> Unit,
     onCurrentStrokeChange: (StrokePath?) -> Unit,
 ) {
+    val strokePathsState = androidx.compose.runtime.rememberUpdatedState(strokePaths)
+    val selectedColorState = androidx.compose.runtime.rememberUpdatedState(selectedColor)
+    val isEraserState = androidx.compose.runtime.rememberUpdatedState(isEraser)
+    val onStrokeChangeState = androidx.compose.runtime.rememberUpdatedState(onStrokeChange)
+    val onCurrentStrokeChangeState = androidx.compose.runtime.rememberUpdatedState(onCurrentStrokeChange)
     val density = LocalDensity.current
     val pathWidth = strokeWidth * density.density
 
@@ -807,89 +801,69 @@ fun SketchCanvas(
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     val start = awaitFirstDown()
-                    var points = mutableListOf<PointF>()
+                    val points = mutableListOf<PointF>()
                     points.add(PointF(start.x, start.y))
-                    var lastPoint = PointF(start.x, start.y)
 
                     val stroke = StrokePath(
-                        color = if (isEraser) Color.Transparent else selectedColor,
+                        color = if (isEraserState.value) Color.Transparent else selectedColorState.value,
                         width = pathWidth,
                         points = points,
-                        isEraser = isEraser,
+                        isEraser = isEraserState.value,
                     )
-                    onCurrentStrokeChange(stroke)
-
-                    var lastUpdate = System.currentTimeMillis()
+                    onCurrentStrokeChangeState.value(stroke)
 
                     while (true) {
                         val result = awaitPointerEvent()
                         if (!result.changes.any { it.pressed }) break
                         val pos = result.changes.last().position
                         points.add(PointF(pos.x, pos.y))
-                        lastPoint = PointF(pos.x, pos.y)
 
-                        // Update current stroke
                         val updatedStroke = stroke.copy(points = points.toMutableList())
-                        onCurrentStrokeChange(updatedStroke)
-
-                        // Throttle UI updates
-                        if (System.currentTimeMillis() - lastUpdate > 16) {
-                            lastUpdate = System.currentTimeMillis()
-                        }
+                        onCurrentStrokeChangeState.value(updatedStroke)
                     }
 
-                    // Finalize stroke
                     if (points.size >= 2) {
                         val finalStroke = stroke.copy(points = points.toMutableList())
-                        onStrokeChange(strokePaths + finalStroke)
+                        onStrokeChangeState.value(strokePathsState.value + finalStroke)
                     }
-                    onCurrentStrokeChange(null)
+                    onCurrentStrokeChangeState.value(null)
                 }
             }
             .background(Color.White)
     ) {
-        // Render all completed strokes
-        drawBehind {
-            strokePaths.forEach { sp ->
-                if (sp.points.size < 2) return@forEach
-                val path = Path()
-                path.moveTo(sp.points[0].x, sp.points[0].y)
-                for (i in 1 until sp.points.size) {
-                    val p = sp.points[i]
-                    path.lineTo(p.x, p.y)
-                }
-                val paint = Paint().apply {
-                    color = sp.color
-                    style = androidx.compose.ui.graphics.Paint.Style.Stroke
-                    strokeWidth = sp.width
-                    isAntiAlias = true
-                    if (sp.isEraser) {
-                        colorFilter = PorterDuffColorFilter(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                    }
-                }
-                drawPath(path, paint)
-            }
-        }
-
-        // Render current in-progress stroke
-        currentStroke?.let { sp ->
-            if (sp.points.size < 2) return@Canvas
+        strokePaths.forEach { sp ->
+            if (sp.points.size < 2) return@forEach
             val path = Path()
             path.moveTo(sp.points[0].x, sp.points[0].y)
             for (i in 1 until sp.points.size) {
                 val p = sp.points[i]
                 path.lineTo(p.x, p.y)
             }
-            val paint = Paint().apply {
-                color = sp.color
-                style = androidx.compose.ui.graphics.Paint.Style.Stroke
-                strokeWidth = sp.width
-                isAntiAlias = true
-                if (sp.isEraser) {
-                    colorFilter = PorterDuffColorFilter(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            drawPath(
+                path = path,
+                color = if (sp.isEraser) Color.Transparent else sp.color,
+                style = Stroke(width = sp.width, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+                alpha = if (sp.isEraser) 0f else 1f,
+                blendMode = if (sp.isEraser) BlendMode.Clear else BlendMode.SrcOver,
+            )
+        }
+
+        currentStroke?.let { sp ->
+            if (sp.points.size >= 2) {
+                val path = Path()
+                path.moveTo(sp.points[0].x, sp.points[0].y)
+                for (i in 1 until sp.points.size) {
+                    val p = sp.points[i]
+                    path.lineTo(p.x, p.y)
                 }
+                drawPath(
+                    path = path,
+                    color = if (sp.isEraser) Color.Transparent else sp.color,
+                    style = Stroke(width = sp.width, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+                    alpha = if (sp.isEraser) 0f else 1f,
+                    blendMode = if (sp.isEraser) BlendMode.Clear else BlendMode.SrcOver,
+                )
             }
-            drawPath(path, paint)
         }
     }
 }
