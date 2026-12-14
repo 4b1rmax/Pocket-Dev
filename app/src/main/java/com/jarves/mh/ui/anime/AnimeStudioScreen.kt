@@ -104,10 +104,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.px
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.drawscope.drawContext
-import androidx.compose.ui.graphics.drawscope.drawPath
-import androidx.compose.ui.graphics.drawscope.fill
-import androidx.compose.ui.graphics.drawscope.stroke
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.jarves.mh.BuildConfig
@@ -163,7 +159,7 @@ object AndroidCanvasRenderer {
             return AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
         }
         val bitmap = AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
-        bitmap.copyPixelsFromBuffer(byteArray.asByteBuffer())
+        bitmap.copyPixelsFromBuffer(byteArray.toByteBuffer())
         return bitmap
     }
 }
@@ -908,7 +904,7 @@ object AndroidCanvasRenderer {
             return AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
         }
         val bitmap = AndroidBitmap.createBitmap(width, height, AndroidBitmap.Config.ARGB_8888)
-        bitmap.copyPixelsFromBuffer(byteArray.asByteBuffer())
+        bitmap.copyPixelsFromBuffer(byteArray.toByteBuffer())
         return bitmap
     }
 }
