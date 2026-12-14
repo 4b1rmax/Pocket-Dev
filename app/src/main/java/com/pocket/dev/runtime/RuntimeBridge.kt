@@ -3,7 +3,6 @@ package com.pocket.dev.runtime
 import com.pocket.dev.model.ChatMessage
 import com.pocket.dev.model.ChangeItem
 import com.pocket.dev.model.ProviderProfile
-import com.pocket.dev.model.ProjectKind
 import com.pocket.dev.model.RuntimeEvent
 import com.pocket.dev.model.ToolRequest
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +15,7 @@ data class RuntimeLaunchConfig(
 
 interface RuntimeBridge {
     val events: Flow<RuntimeEvent>
-    suspend fun startSession(projectId: String, projectSlug: String, projectKind: ProjectKind, prompt: String, conversationHistory: List<ChatMessage>, provider: ProviderProfile, selectedSkill: String? = null): String
+    suspend fun startSession(projectId: String, projectSlug: String, prompt: String, conversationHistory: List<ChatMessage>, provider: ProviderProfile, selectedSkill: String? = null): String
     suspend fun respondToApproval(request: ToolRequest, approved: Boolean)
     suspend fun stopSession(sessionId: String)
     suspend fun stopActiveSession()

@@ -227,9 +227,6 @@ import com.pocket.dev.model.DevStack
 import com.pocket.dev.model.DiffLine
 import com.pocket.dev.model.DiffLineType
 import com.pocket.dev.model.Project
-import com.pocket.dev.model.ProjectKind
-import com.pocket.dev.model.ProjectType
-import com.pocket.dev.model.AndroidTemplate
 import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.ProviderProfile
@@ -278,7 +275,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.pocket.dev.R
 import com.pocket.dev.network.ReaTarget
 import com.pocket.dev.ui.anime.AnimeStudioScreen
-import com.pocket.dev.ui.theme.AppLanguage
 import com.pocket.dev.ui.theme.AppThemeMode
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Terminal
@@ -323,18 +319,8 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
             themeMode = state.themeMode,
             onToggleTheme = viewModel::toggleTheme,
         )
-        !state.initialLanguageSelected && (state.startupStage == StartupStage.SETUP_REQUIRED || !state.onboardingComplete) ->
-            InitialLanguageSetupScreen(
-                currentLanguageCode = state.languageCode,
-                themeMode = state.themeMode,
-                onToggleTheme = viewModel::toggleTheme,
-                onSelectLanguage = viewModel::setLanguage,
-                onContinue = viewModel::finishInitialLanguageSetup,
-            )
         !state.backgroundSetupComplete && state.startupStage == StartupStage.SETUP_REQUIRED ->
             BackgroundTaskSetupScreen(
-                currentLanguageCode = state.languageCode,
-                onSetLanguage = viewModel::setLanguage,
                 themeMode = state.themeMode,
                 onToggleTheme = viewModel::toggleTheme,
                 onContinue = viewModel::finishBackgroundSetup,
@@ -343,8 +329,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
             selectedStacks = state.selectedDevStacks,
             selectedAgent = state.agentKind,
             themeMode = state.themeMode,
-            currentLanguageCode = state.languageCode,
-            onSetLanguage = viewModel::setLanguage,
             onToggleTheme = viewModel::toggleTheme,
             onToggleStack = viewModel::toggleDevStack,
             onSelectAgent = viewModel::selectAgent,
@@ -373,8 +357,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
         state.startupStage == StartupStage.MODEL_SETUP && state.agentKind == AgentKind.ANTIGRAVITY ->
             AntigravityOnboardingScreen(
                 state = state,
-                currentLanguageCode = state.languageCode,
-                onSetLanguage = viewModel::setLanguage,
                 onStartLogin = viewModel::startAntigravityLogin,
                 onSubmitCode = viewModel::submitAntigravityCode,
                 onContinue = viewModel::finishAntigravityOnboarding,
@@ -387,8 +369,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
             onboarding = true,
             agentKind = state.agentKind,
             initialStep = 1,
-            currentLanguageCode = state.languageCode,
-            onSetLanguage = viewModel::setLanguage,
             onSave = viewModel::finishOnboarding,
             onSkip = viewModel::skipOnboarding,
             onDiscover = viewModel::discoverModels,
@@ -399,8 +379,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
         )
         state.startupStage == StartupStage.READY && !state.backgroundSetupComplete ->
             BackgroundTaskSetupScreen(
-                currentLanguageCode = state.languageCode,
-                onSetLanguage = viewModel::setLanguage,
                 themeMode = state.themeMode,
                 onToggleTheme = viewModel::toggleTheme,
                 onContinue = viewModel::finishBackgroundSetup,
@@ -509,8 +487,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
 @Composable
 private fun AntigravityOnboardingScreen(
     state: AppUiState,
-    currentLanguageCode: String,
-    onSetLanguage: (String) -> Unit,
     onStartLogin: () -> Unit,
     onSubmitCode: (String) -> Unit,
     onContinue: () -> Unit,
@@ -536,7 +512,6 @@ private fun AntigravityOnboardingScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.ws_agy_setup_title)) },
                 actions = {
-                    LanguagePickerAction(currentLanguageCode, onSetLanguage)
                     IconButton(onClick = onToggleTheme) { Icon(Icons.Default.DarkMode, stringResource(R.string.theme_toggle)) }
                 },
             )
@@ -620,238 +595,7 @@ private fun AntigravityOnboardingScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InitialLanguageSetupScreen(
-    currentLanguageCode: String,
-    themeMode: AppThemeMode = AppThemeMode.DARK,
-    onToggleTheme: () -> Unit = {},
-    onSelectLanguage: (String) -> Unit,
-    onContinue: () -> Unit,
-) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BrandMark(compact = true)
-                        Spacer(Modifier.width(9.dp))
-                        Text("Mobile Harness", fontWeight = FontWeight.Bold)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onToggleTheme) {
-                        Icon(
-                            if (themeMode == AppThemeMode.DARK) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = stringResource(R.string.theme_toggle),
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.Language,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(
-                        stringResource(R.string.language_welcome_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.language_welcome_subtitle),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
-            Spacer(Modifier.height(20.dp))
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column {
-                    AppLanguage.entries.forEachIndexed { index, lang ->
-                        val isSelected = (currentLanguageCode == lang.code) ||
-                            (currentLanguageCode.isBlank() && lang == AppLanguage.SYSTEM)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectLanguage(lang.code) }
-                                .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (lang == AppLanguage.SYSTEM) {
-                                        stringResource(R.string.language_system_default)
-                                    } else {
-                                        lang.nativeName
-                                    },
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 15.sp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                )
-                                if (lang != AppLanguage.SYSTEM) {
-                                    Text(
-                                        text = lang.displayName,
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            if (isSelected) {
-                                Icon(
-                                    Icons.Default.Check,
-                                    contentDescription = stringResource(R.string.ws_selected),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                        if (index != AppLanguage.entries.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = onContinue,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Text(
-                    stringResource(R.string.action_continue),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Spacer(Modifier.height(28.dp))
-        }
-    }
-}
-
-@Composable
-private fun LanguagePickerAction(
-    currentLanguageCode: String,
-    onSelectLanguage: (String) -> Unit,
-) {
-    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = { showLanguageDialog = true }) {
-        Icon(
-            Icons.Default.Language,
-            contentDescription = stringResource(R.string.language_choose_title),
-        )
-    }
-    if (showLanguageDialog) {
-        LanguagePickerDialog(
-            currentLanguageCode = currentLanguageCode,
-            onSelectLanguage = {
-                onSelectLanguage(it)
-                showLanguageDialog = false
-            },
-            onDismiss = { showLanguageDialog = false },
-        )
-    }
-}
-
-@Composable
-private fun LanguagePickerDialog(
-    currentLanguageCode: String,
-    onSelectLanguage: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Language, contentDescription = null) },
-        title = { Text(stringResource(R.string.language_choose_title)) },
-        text = {
-            Column {
-                AppLanguage.entries.forEach { language ->
-                    val selected = AppLanguage.fromCode(currentLanguageCode) == language
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectLanguage(language.code) }
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                                else Color.Transparent,
-                                RoundedCornerShape(10.dp),
-                            )
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (language == AppLanguage.SYSTEM) stringResource(R.string.language_system_default)
-                            else language.nativeName,
-                            modifier = Modifier.weight(1f),
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (selected) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 private fun BackgroundTaskSetupScreen(
-    currentLanguageCode: String = "system",
-    onSetLanguage: (String) -> Unit = {},
     themeMode: AppThemeMode = AppThemeMode.DARK,
     onToggleTheme: () -> Unit = {},
     onContinue: () -> Unit,
@@ -931,7 +675,6 @@ private fun BackgroundTaskSetupScreen(
                     }
                 },
                 actions = {
-                    LanguagePickerAction(currentLanguageCode, onSetLanguage)
                     IconButton(onClick = onToggleTheme) {
                         Icon(
                             if (themeMode == AppThemeMode.DARK) Icons.Default.LightMode else Icons.Default.DarkMode,
@@ -1167,8 +910,6 @@ private fun RuntimeSetupPromptScreen(
     selectedStacks: Set<DevStack>,
     selectedAgent: AgentKind = AgentKind.CLAUDE_CODE,
     themeMode: AppThemeMode = AppThemeMode.DARK,
-    currentLanguageCode: String = "system",
-    onSetLanguage: (String) -> Unit = {},
     onToggleTheme: () -> Unit = {},
     onToggleStack: (DevStack) -> Unit,
     onSelectAgent: (AgentKind) -> Unit = {},
@@ -1214,7 +955,6 @@ private fun RuntimeSetupPromptScreen(
                     }
                 },
                 actions = {
-                    LanguagePickerAction(currentLanguageCode, onSetLanguage)
                     IconButton(onClick = onToggleTheme) {
                         Icon(
                             if (themeMode == AppThemeMode.DARK) Icons.Default.LightMode else Icons.Default.DarkMode,
@@ -2489,10 +2229,6 @@ private fun RootScreenHost(
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
     var showQuickTerminal by rememberSaveable { mutableStateOf(false) }
     var animeStudioProject by rememberSaveable { mutableStateOf<String?>(null) }
-
-    if (state.showWhatsNew) {
-        WhatsNewDialog(onDismiss = viewModel::dismissWhatsNew)
-    }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val terminalLines by viewModel.terminalLines.collectAsStateWithLifecycle()
     val isTerminalRunning by viewModel.isTerminalRunning.collectAsStateWithLifecycle()
@@ -2554,8 +2290,6 @@ private fun RootScreenHost(
                         listState = projectsListState,
                         onOpen = viewModel::openProject,
                         onCreate = viewModel::createProject,
-                        onCreateAndroid = viewModel::createAndroidProject,
-                        onCreateQuickProject = viewModel::createQuickProject,
                         onImportZip = viewModel::importZipProject,
                         onCloneGit = viewModel::clonePublicGitRepository,
                         onStartGitHubLogin = viewModel::startGitHubLogin,
@@ -2608,7 +2342,6 @@ private fun RootScreenHost(
                     onDiscoverModels = viewModel::discoverModels,
                     onValidateProvider = viewModel::validateProvider,
                     onSetThemeMode = viewModel::setThemeMode,
-                    onSetLanguage = viewModel::setLanguage,
                     onPing = viewModel::pingApi,
                     onClearTerminal = viewModel::clearTerminal,
                     getSavedApiKey = viewModel::getSavedApiKey,
@@ -2746,8 +2479,6 @@ private fun ProviderSetupScreen(
     agentKind: AgentKind = AgentKind.CLAUDE_CODE,
     initialStep: Int = if (onboarding) 0 else 1,
     onBack: (() -> Unit)? = null,
-    currentLanguageCode: String = "system",
-    onSetLanguage: ((String) -> Unit)? = null,
     onSave: (ProviderProfile, String) -> Unit,
     // Onboarding only: finish first run without a provider; it can be configured later in Settings.
     onSkip: (() -> Unit)? = null,
@@ -2799,12 +2530,6 @@ private fun ProviderSetupScreen(
                     }
                 },
                 actions = {
-                    if (onSetLanguage != null) {
-                        LanguagePickerAction(
-                            currentLanguageCode = currentLanguageCode,
-                            onSelectLanguage = onSetLanguage,
-                        )
-                    }
                     if (onToggleTheme != null) {
                         IconButton(onClick = onToggleTheme) {
                             Icon(
@@ -3584,8 +3309,6 @@ private fun ProjectsScreen(
     listState: LazyListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() },
     onOpen: (Project) -> Unit,
     onCreate: (String) -> Unit,
-    onCreateAndroid: (String, AndroidTemplate) -> Unit,
-    onCreateQuickProject: () -> Unit,
     onImportZip: (Uri) -> Unit,
     onCloneGit: (String) -> Unit,
     onStartGitHubLogin: () -> Unit,
@@ -3609,7 +3332,6 @@ private fun ProjectsScreen(
     var gitUrl by rememberSaveable { mutableStateOf("") }
     var repositorySearch by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
-    var androidTemplate by rememberSaveable { mutableStateOf<AndroidTemplate?>(null) }
     val projects = state.projects
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -3645,26 +3367,6 @@ private fun ProjectsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Button(
-                        onClick = onCreateQuickProject,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Chat,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.projects_quick_project),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
                     OutlinedButton(
                         onClick = { showCreate = true },
                         modifier = Modifier.weight(1f).height(48.dp),
@@ -3869,42 +3571,6 @@ private fun ProjectsScreen(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.ws_project_name)) }, singleLine = true)
-                Text(stringResource(R.string.project_type), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AssistChip(
-                        onClick = { androidTemplate = null },
-                        label = { Text(stringResource(R.string.project_type_general)) },
-                        leadingIcon = { if (androidTemplate == null) Icon(Icons.Default.Check, null, Modifier.size(16.dp)) },
-                    )
-                    AssistChip(
-                        onClick = { androidTemplate = AndroidTemplate.COMPOSE },
-                        label = { Text(stringResource(R.string.project_type_compose)) },
-                        leadingIcon = { if (androidTemplate == AndroidTemplate.COMPOSE) Icon(Icons.Default.Check, null, Modifier.size(16.dp)) },
-                    )
-                    AssistChip(
-                        onClick = { androidTemplate = AndroidTemplate.XML },
-                        label = { Text(stringResource(R.string.project_type_xml)) },
-                        leadingIcon = { if (androidTemplate == AndroidTemplate.XML) Icon(Icons.Default.Check, null, Modifier.size(16.dp)) },
-                    )
-                }
-                Text(
-                    stringResource(
-                        when (androidTemplate) {
-                            AndroidTemplate.COMPOSE -> R.string.project_type_compose_desc
-                            AndroidTemplate.XML -> R.string.project_type_xml_desc
-                            null -> R.string.project_type_general_desc
-                        },
-                    ),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (androidTemplate != null) {
-                    Text(
-                        stringResource(R.string.an_template_info, 28, 36),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 if (name.isNotBlank()) {
                     Text(
                         stringResource(R.string.ws_terminal_folder, "/workspace/${projectSlug(name)}"),
@@ -3918,10 +3584,9 @@ private fun ProjectsScreen(
         confirmButton = {
             TextButton(
                 onClick = {
-                    androidTemplate?.let { onCreateAndroid(name, it) } ?: onCreate(name)
+                    onCreate(name)
                     showCreate = false
                     name = ""
-                    androidTemplate = null
                 },
                 enabled = name.isNotBlank(),
             ) { Text(stringResource(R.string.ws_create)) }
@@ -4225,10 +3890,10 @@ private fun ProjectCard(
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Icon(
-                    if (project.type == ProjectType.ANDROID) Icons.Default.Android else Icons.Default.Folder,
+                    Icons.Default.Folder,
                     null,
                     Modifier.padding(13.dp),
-                    tint = if (project.type == ProjectType.ANDROID) PocketGreen else PocketOrange,
+                    tint = PocketOrange,
                 )
             }
             Spacer(Modifier.width(13.dp))
@@ -4258,7 +3923,7 @@ private fun ProjectCard(
                     }
                 }
                 Text(
-                    if (project.kind == ProjectKind.QUICK_PROJECT) stringResource(R.string.projects_quick_project) else project.localizedDescription(),
+                    project.localizedDescription(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     maxLines = 1,

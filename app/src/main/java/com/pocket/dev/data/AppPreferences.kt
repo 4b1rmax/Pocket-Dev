@@ -5,9 +5,6 @@ import com.pocket.dev.model.AgentKind
 import com.pocket.dev.model.ChatMessage
 import com.pocket.dev.model.ChatAttachment
 import com.pocket.dev.model.Project
-import com.pocket.dev.model.ProjectKind
-import com.pocket.dev.model.ProjectType
-import com.pocket.dev.model.AndroidTemplate
 import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.ProviderProfile
@@ -88,11 +85,6 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getString("agent_antigravity_account_email", "") ?: ""
         set(value) { preferences.edit().putString("agent_antigravity_account_email", value).apply() }
 
-    /** versionCode whose "What's new" dialog the user has already seen. */
-    var whatsNewSeenVersionCode: Int
-        get() = preferences.getInt("whats_new_seen_code", 0)
-        set(value) { preferences.edit().putInt("whats_new_seen_code", value).apply() }
-
     /** Whether the user has opened Backup & Restore since it was introduced (clears the "new" dot). */
     var backupFeatureSeen: Boolean
         get() = preferences.getBoolean("backup_feature_seen", false)
@@ -132,10 +124,6 @@ class AppPreferences(private val context: Context) {
     var themeMode: String
         get() = preferences.getString("theme_mode", "dark") ?: "dark"
         set(value) { preferences.edit().putString("theme_mode", value).apply() }
-
-    var languageCode: String
-        get() = preferences.getString("language_code", "system") ?: "system"
-        set(value) { preferences.edit().putString("language_code", value).apply() }
 
     var legacySeededCredentialRemoved: Boolean
         get() = preferences.getBoolean("legacy_seeded_credential_removed", false)
@@ -358,8 +346,7 @@ class AppPreferences(private val context: Context) {
                 val obj = arr.getJSONObject(i)
                 val id = obj.getString("id")
                 val name = obj.getString("name")
-                val storedKind = obj.optString("kind", ProjectKind.PROJECT.name)
-                if (!obj.has("kind") || storedKind == "QUICK_CHAT") needsSave = true
+                if (!obj.has("kind")) needsSave = true
                 val requestedSlug = obj.optString("slug").ifBlank { projectSlug(name) }
                 var slug = requestedSlug
                 if (!usedSlugs.add(slug)) {
@@ -388,17 +375,6 @@ class AppPreferences(private val context: Context) {
                         root.isBlank() || (!root.startsWith('/') && !root.contains(".."))
                     } ?: "",
                     updatedAtMillis = millis,
-                    kind = when (storedKind) {
-                        "QUICK_CHAT" -> ProjectKind.QUICK_PROJECT
-                        else -> runCatching { ProjectKind.valueOf(storedKind) }
-                            .getOrDefault(ProjectKind.PROJECT)
-                    },
-                    type = runCatching {
-                        ProjectType.valueOf(obj.optString("type", ProjectType.GENERAL.name))
-                    }.getOrDefault(ProjectType.GENERAL),
-                    androidTemplate = obj.optString("androidTemplate").takeIf(String::isNotBlank)?.let {
-                        runCatching { AndroidTemplate.valueOf(it) }.getOrNull()
-                    },
                 )
             }.onFailure { droppedEntries = true }.getOrNull() }
         }.getOrElse {
@@ -616,7 +592,6 @@ class AppPreferences(private val context: Context) {
             "last_app_update_check_millis",
             "debug_update_manifest_url",
             "test_provider_defaults_version",
-            "whats_new_seen_code",
             "backup_feature_seen",
         )
     }

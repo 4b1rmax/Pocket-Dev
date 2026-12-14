@@ -12,15 +12,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.LayoutDirection.Ltr
-import androidx.compose.ui.unit.LayoutDirection.Rtl
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pocket.dev.ui.AppStrings
-import com.pocket.dev.ui.LocaleHelper
 import com.pocket.dev.ui.MainViewModel
 import com.pocket.dev.ui.PocketDevApp
 import com.pocket.dev.ui.RecoveryScreen
@@ -29,14 +23,6 @@ import com.pocket.dev.ui.theme.PocketTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
-    private var appliedLanguageCode: String? = null
-
-    // Apply the in-app language to the Activity itself, not only to the Compose tree:
-    // dialogs, dropdown menus and popups get their own window whose context is the Activity.
-    override fun attachBaseContext(newBase: Context) {
-        appliedLanguageCode = AppStrings.languageCode(newBase)
-        super.attachBaseContext(AppStrings.context(newBase))
-    }
     private val mainViewModel: MainViewModel by viewModels()
     private var inRecovery = false
 
@@ -65,20 +51,7 @@ class MainActivity : ComponentActivity() {
             }
             val vm = mainViewModel
             val state by vm.state.collectAsStateWithLifecycle()
-            LaunchedEffect(state.languageCode) {
-                if (state.languageCode != appliedLanguageCode) recreate()
-            }
-            val context = LocalContext.current
-            val localizedContext = remember(state.languageCode, context) {
-                LocaleHelper.applyLanguage(context, state.languageCode)
-            }
-            val localizedConfiguration = localizedContext.resources.configuration
-            val layoutDirection: LayoutDirection =
-                if (localizedConfiguration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) Rtl else Ltr
             CompositionLocalProvider(
-                LocalContext provides localizedContext,
-                LocalConfiguration provides localizedConfiguration,
-                LocalLayoutDirection provides layoutDirection,
                 LocalActivityResultRegistryOwner provides this,
             ) {
                 PocketTheme(themeMode = state.themeMode) {

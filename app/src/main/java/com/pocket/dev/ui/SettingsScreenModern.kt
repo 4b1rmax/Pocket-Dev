@@ -107,7 +107,6 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.ui.res.stringResource
 import com.pocket.dev.R
 import com.pocket.dev.runtime.AntigravityAuthStatus
-import com.pocket.dev.ui.theme.AppLanguage
 import com.pocket.dev.ui.theme.AppThemeMode
 import com.pocket.dev.ui.theme.PocketOrange
 import kotlinx.coroutines.launch
@@ -122,7 +121,6 @@ fun SettingsScreen(
     onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult,
     onValidateProvider: suspend (ProviderProfile, String, List<DiscoveredModel>) -> ConnectionValidation,
     onSetThemeMode: (AppThemeMode) -> Unit,
-    onSetLanguage: (String) -> Unit = {},
     onPing: () -> Unit,
     onClearTerminal: () -> Unit,
     getSavedApiKey: (ProviderKind) -> String,
@@ -301,59 +299,6 @@ fun SettingsScreen(
                         onStopInactiveProcesses = onStopInactiveProcesses,
                         onClearRuntimeCache = onClearRuntimeCache,
                     )
-                }
-            }
-
-            item {
-                val currentLang = AppLanguage.fromCode(state.languageCode)
-                val langSubtitle = if (currentLang == AppLanguage.SYSTEM) {
-                    stringResource(R.string.language_system_default)
-                } else {
-                    "${currentLang.displayName} (${currentLang.nativeName})"
-                }
-                SettingsAccordion(
-                    title = stringResource(R.string.settings_language),
-                    subtitle = langSubtitle,
-                    icon = Icons.Default.Language,
-                    expanded = expanded == SettingsSection.LANGUAGE,
-                    onClick = { toggle(SettingsSection.LANGUAGE) },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AppLanguage.entries.forEachIndexed { index, lang ->
-                            val isSelected = (state.languageCode == lang.code) ||
-                                (state.languageCode.isBlank() && lang == AppLanguage.SYSTEM)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSetLanguage(lang.code) }
-                                    .padding(vertical = 10.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (lang == AppLanguage.SYSTEM) {
-                                            stringResource(R.string.language_system_default)
-                                        } else {
-                                            lang.nativeName
-                                        },
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 14.sp,
-                                    )
-                                    if (lang != AppLanguage.SYSTEM) {
-                                        Text(
-                                            text = lang.displayName,
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                SelectionDot(isSelected)
-                            }
-                            if (index != AppLanguage.entries.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            }
-                        }
-                    }
                 }
             }
 

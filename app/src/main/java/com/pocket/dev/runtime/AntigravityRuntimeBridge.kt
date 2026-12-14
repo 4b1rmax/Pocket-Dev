@@ -6,7 +6,6 @@ import com.pocket.dev.R
 import com.pocket.dev.ui.AppStrings
 import com.pocket.dev.model.ChatMessage
 import com.pocket.dev.model.ChangeItem
-import com.pocket.dev.model.ProjectKind
 import com.pocket.dev.model.ProviderProfile
 import com.pocket.dev.model.RuntimeEvent
 import com.pocket.dev.model.ToolRequest
@@ -313,7 +312,6 @@ class AntigravityRuntimeBridge(
     override suspend fun startSession(
         projectId: String,
         projectSlug: String,
-        projectKind: ProjectKind,
         prompt: String,
         conversationHistory: List<ChatMessage>,
         provider: ProviderProfile,

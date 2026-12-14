@@ -34,9 +34,6 @@ import com.pocket.dev.model.ChatMessage
 import com.pocket.dev.model.ChatAttachment
 import com.pocket.dev.model.DevStack
 import com.pocket.dev.model.Project
-import com.pocket.dev.model.ProjectKind
-import com.pocket.dev.model.ProjectType
-import com.pocket.dev.model.AndroidTemplate
 import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.ProviderProfile
@@ -83,7 +80,6 @@ import com.pocket.dev.runtime.AndroidHealthStatus
 import com.pocket.dev.runtime.AndroidLogLevel
 import com.pocket.dev.runtime.AndroidLogLine
 import com.pocket.dev.runtime.AndroidLogcatState
-import com.pocket.dev.runtime.AndroidProjectTemplateGenerator
 import com.pocket.dev.runtime.RuntimeExecutionService
 import com.pocket.dev.runtime.RuntimeTaskController
 import com.pocket.dev.runtime.androidGradleCommand
@@ -299,11 +295,9 @@ data class AppUiState(
     val showDetailedSetupProgress: Boolean = false,
     val onboardingComplete: Boolean = false,
     val backgroundSetupComplete: Boolean = false,
-    val initialLanguageSelected: Boolean = false,
     val provider: ProviderProfile = ProviderProfile(ProviderKind.ANTHROPIC),
     val activeApiKeyName: String? = null,
     val themeMode: com.pocket.dev.ui.theme.AppThemeMode = com.pocket.dev.ui.theme.AppThemeMode.DARK,
-    val languageCode: String = "system",
     val apiPingStatus: ApiPingStatus = ApiPingStatus.IDLE,
     val apiPingMessage: String? = null,
     val projects: List<Project> = emptyList(),
@@ -418,7 +412,6 @@ data class AppUiState(
     val appUpdateDownloadedBytes: Long = 0L,
     val appUpdateTotalBytes: Long = -1L,
     val appUpdateError: String? = null,
-    val showWhatsNew: Boolean = false,
     val backupFeatureSeen: Boolean = true,
     val animeStudioProject: String? = null,
 )
@@ -507,7 +500,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             startupMessage = str(R.string.vm_checking_device),
             onboardingComplete = preferences.onboardingComplete,
             backgroundSetupComplete = preferences.backgroundSetupComplete,
-            initialLanguageSelected = preferences.initialLanguageSelected,
             agentKind = initialAgentKind,
             primaryAgentKind = initialPrimaryAgentKind,
             provider = preferences.loadProvider(vault, initialAgentKind),
@@ -523,25 +515,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             antigravityEffort = preferences.antigravityEffort,
             themeMode = runCatching { com.pocket.dev.ui.theme.AppThemeMode.valueOf(preferences.themeMode.uppercase()) }
                 .getOrDefault(com.pocket.dev.ui.theme.AppThemeMode.DARK),
-            languageCode = preferences.languageCode,
             projects = preferences.loadProjects(),
             githubAuthStatus = GitHubAuthStatus.DISCONNECTED,
             githubLogin = preferences.githubLogin.takeIf(String::isNotBlank),
             selectedDevStacks = preferences.selectedDevStacks.mapNotNull { name ->
                 runCatching { DevStack.valueOf(name) }.getOrNull()
             }.toSet() + DevStack.WEB,
-            // Only people updating from an earlier version get the dialog; a new install has nothing "new".
-            showWhatsNew = preferences.onboardingComplete && preferences.whatsNewSeenVersionCode < BuildConfig.VERSION_CODE,
             backupFeatureSeen = preferences.backupFeatureSeen,
         ),
-    ).also {
-        if (!preferences.onboardingComplete) preferences.whatsNewSeenVersionCode = BuildConfig.VERSION_CODE
-    }
-
-    fun dismissWhatsNew() {
-        preferences.whatsNewSeenVersionCode = BuildConfig.VERSION_CODE
-        _state.update { it.copy(showWhatsNew = false) }
-    }
+    )
 
     fun markBackupFeatureSeen() {
         if (_state.value.backupFeatureSeen) return
@@ -675,30 +657,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(provider = testProvider) }
         }
 
-        // Remove empty quick projects in the background. Reading every transcript and walking
-        // every workspace on the main thread froze startup on a white screen for large projects (#85).
-        viewModelScope.launch(Dispatchers.IO) {
-            val removedIds = runCatching {
-                preferences.loadProjects().filter { project ->
-                    project.kind == ProjectKind.QUICK_PROJECT && isEmptyQuickProject(project.id)
-                }.map { it.id }.toSet()
-            }.getOrDefault(emptySet())
-            if (removedIds.isEmpty()) return@launch
-            withContext(Dispatchers.Main) {
-                val openIds = setOfNotNull(_state.value.activeProject?.id)
-                val toRemove = removedIds - openIds
-                if (toRemove.isEmpty()) return@withContext
-                _state.update { current -> current.copy(projects = current.projects.filterNot { it.id in toRemove }) }
-                preferences.saveProjects(_state.value.projects)
-                withContext(Dispatchers.IO) {
-                    toRemove.forEach { id ->
-                        File(application.filesDir, "workspaces/$id").deleteRecursively()
-                        terminalHistoryFile(id).delete()
-                        preferences.deleteProjectChats(id)
-                    }
-                }
-            }
-        }
     }
 
     init {
@@ -724,16 +682,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             delay(3_000)
             refreshAntigravityModelsIfStale()
         }
-    }
-
-    /** Cheap check: stops at the first chat transcript or user file instead of scanning everything. */
-    private fun isEmptyQuickProject(projectId: String): Boolean {
-        if (preferences.hasChatContent(projectId)) return false
-        val workspaceDir = File(getApplication<Application>().filesDir, "workspaces/$projectId")
-        if (!workspaceDir.isDirectory) return true
-        return workspaceDir.walkTopDown().none { file ->
-                file.isFile && !file.name.startsWith(".claude") && file.name != ".pocket-dev-stacks.json"
-            }
     }
 
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -2124,21 +2072,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(themeMode = mode) }
     }
 
-    fun setLanguage(code: String) {
-        preferences.languageCode = code
-        _state.update { it.copy(languageCode = code) }
-    }
-
-    fun finishInitialLanguageSetup() {
-        preferences.initialLanguageSelected = true
-        _state.update { it.copy(initialLanguageSelected = true) }
-    }
-
-    fun reopenInitialLanguageSetup() {
-        preferences.initialLanguageSelected = false
-        _state.update { it.copy(initialLanguageSelected = false) }
-    }
-
     fun getSavedApiKey(kind: ProviderKind): String = vault.get(kind.name).orEmpty()
 
     fun getSavedApiKeys(kind: ProviderKind): List<ApiKeyInfo> = vault.list(kind.name)
@@ -3397,63 +3330,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshProjectFiles()
     }
 
-    fun createAndroidProject(name: String, template: AndroidTemplate) {
-        if (name.isBlank()) return
-        if (_state.value.isRunning || _state.value.projectTerminalRunning || _state.value.androidBuildRunning) {
-            _state.update { it.copy(toastMessage = str(R.string.an_stop_before_new_project)) }
-            return
-        }
-        val cleanName = name.replace(Regex("\\s+"), " ").trim().take(60)
-        val baseSlug = projectSlug(cleanName)
-        val usedSlugs = _state.value.projects.mapTo(mutableSetOf()) { it.slug }
-        val slug = generateSequence(1) { it + 1 }
-            .map { number -> if (number == 1) baseSlug else "$baseSlug-$number" }
-            .first { it !in usedSlugs }
-        val project = Project(
-            name = cleanName,
-            description = if (template == AndroidTemplate.COMPOSE) "Android · Jetpack Compose" else "Android · Kotlin + XML",
-            language = "Kotlin",
-            slug = slug,
-            type = ProjectType.ANDROID,
-            androidTemplate = template,
-        )
-        val workspace = File(getApplication<Application>().filesDir, "workspaces/${project.id}")
-        runCatching { AndroidProjectTemplateGenerator.generate(workspace, cleanName, template) }
-            .onFailure { error ->
-                _state.update { it.copy(toastMessage = str(R.string.an_could_not_create_android_project)) }
-                return
-            }
-        val firstChat = ProjectChat(title = str(R.string.vm_new_chat))
-        preferences.saveProjectChats(project.id, listOf(firstChat))
-        _state.update { it.copy(projects = listOf(project) + it.projects) }
-        preferences.saveProjects(_state.value.projects)
-        openProject(project)
-        if (!installer.isStackInstalled(DevStack.ANDROID)) {
-            _state.update { it.copy(toastMessage = str(R.string.an_android_project_created_install_tools)) }
-        }
-    }
-
-    fun createQuickProject() {
-        if (_state.value.isRunning || _state.value.projectTerminalRunning || _state.value.androidBuildRunning) {
-            _state.update { it.copy(toastMessage = str(R.string.vm_stop_before_new_project)) }
-            return
-        }
-        val identity = generateQuickChatIdentity(_state.value.projects.mapTo(mutableSetOf()) { it.slug })
-        val project = Project(
-            name = identity.displayName,
-            description = "Quick project workspace",
-            language = str(R.string.vm_language_general),
-            slug = identity.slug,
-            kind = ProjectKind.QUICK_PROJECT,
-        )
-        val firstChat = ProjectChat(title = str(R.string.vm_new_chat))
-        File(getApplication<Application>().filesDir, "workspaces/${project.id}").mkdirs()
-        preferences.saveProjectChats(project.id, listOf(firstChat))
-        _state.update { it.copy(projects = listOf(project) + it.projects) }
-        preferences.saveProjects(_state.value.projects)
-        openProject(project)
-    }
-
     fun importZipProject(uri: Uri) {
         if (_state.value.projectImporting || _state.value.isRunning || _state.value.projectTerminalRunning || _state.value.androidBuildRunning) return
         _state.update { it.copy(projectImporting = true, projectImportMessage = str(R.string.vm_reading_archive)) }
@@ -3548,7 +3424,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 description = "Imported project workspace",
                 language = str(R.string.vm_language_general),
                 slug = identity.slug,
-                kind = ProjectKind.QUICK_PROJECT,
             )
             val nestedRoot = detectNestedProjectRoot(preliminary)
             val projectRoot = nestedRoot?.let { File(destination, it) } ?: destination
@@ -3672,7 +3547,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             description = repositoryName?.let { "GitHub · $it" } ?: "Imported Git repository",
                             language = metadata.second,
                             slug = identity.slug,
-                            kind = ProjectKind.QUICK_PROJECT,
                         )
                     } catch (error: Throwable) {
                         workspace.deleteRecursively()

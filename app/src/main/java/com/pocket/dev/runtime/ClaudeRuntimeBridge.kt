@@ -10,7 +10,6 @@ import com.pocket.dev.model.ChangeItem
 import com.pocket.dev.model.DiffLine
 import com.pocket.dev.model.DiffLineType
 import com.pocket.dev.model.ProviderKind
-import com.pocket.dev.model.ProjectKind
 import com.pocket.dev.model.ProviderProfile
 import com.pocket.dev.model.RiskLevel
 import com.pocket.dev.model.RuntimeEvent
@@ -128,7 +127,7 @@ class ClaudeRuntimeBridge(
     private var lastThinkingUpdateAt = 0L
     private var currentThinkingBlockId = 0L
 
-    override suspend fun startSession(projectId: String, projectSlug: String, projectKind: ProjectKind, prompt: String, conversationHistory: List<ChatMessage>, provider: ProviderProfile, selectedSkill: String?): String = withContext(Dispatchers.IO + NonCancellable) {
+    override suspend fun startSession(projectId: String, projectSlug: String, prompt: String, conversationHistory: List<ChatMessage>, provider: ProviderProfile, selectedSkill: String?): String = withContext(Dispatchers.IO + NonCancellable) {
         val sessionId = UUID.randomUUID().toString()
         finishedSessions.remove(sessionId)
         activeSessionId = sessionId
@@ -201,7 +200,7 @@ class ClaudeRuntimeBridge(
             skillSession = AgentSkillSession.prepare(context, installed, com.pocket.dev.model.AgentKind.CLAUDE_CODE,
                 projectId, workspace, guestWorkspacePath, selectedSkill)
             val request = skillSession?.prompt(prompt, selectedSkill) ?: prompt
-            val contextPrompt = buildContextPrompt(request, conversationHistory, guestWorkspacePath, projectKind)
+            val contextPrompt = buildContextPrompt(request, conversationHistory, guestWorkspacePath)
 
             val command = buildList {
                 add(launch.executable)
@@ -722,7 +721,7 @@ class ClaudeRuntimeBridge(
             .take(600)
     }
 
-    private fun buildContextPrompt(currentPrompt: String, history: List<ChatMessage>, guestWorkspacePath: String, projectKind: ProjectKind): String {
+    private fun buildContextPrompt(currentPrompt: String, history: List<ChatMessage>, guestWorkspacePath: String): String {
         // Filter out the current prompt (last user message), system greeting, and any error messages
         val priorMessages = history
             .filter { msg ->
@@ -736,15 +735,9 @@ class ClaudeRuntimeBridge(
 
         val sb = StringBuilder()
         sb.appendLine("<project_workspace>")
-        if (projectKind == ProjectKind.QUICK_PROJECT) {
-            sb.appendLine("This is a lightweight project workspace at $guestWorkspacePath.")
-            sb.appendLine("Respond conversationally, and use terminal or file tools whenever they are useful for the request.")
-            sb.appendLine("Keep every file and command inside this project workspace.")
-        } else {
-            sb.appendLine("The current working directory $guestWorkspacePath is the project root.")
-            sb.appendLine("Create and edit project files directly in this directory. Do not create another outer project folder unless the user explicitly asks for one.")
-            sb.appendLine("When giving commands to the user, make them runnable from this project root.")
-        }
+        sb.appendLine("The current working directory $guestWorkspacePath is the project root.")
+        sb.appendLine("Create and edit project files directly in this directory. Do not create another outer project folder unless the user explicitly asks for one.")
+        sb.appendLine("When giving commands to the user, make them runnable from this project root.")
         sb.appendLine("If this is an Android project, the phone already provides JDK 17, Android SDK 36, ARM64 Build Tools 35.0.0, Gradle 8.14.3, and an offline Maven repository.")
         sb.appendLine("For newly created Android projects, use AGP 8.11.0, Kotlin 1.9.22, compileSdk 36, and Java 17 so the preinstalled offline toolchain can build immediately.")
         sb.appendLine("The bundled Maven cache handles the base toolchain; Gradle may download project-specific libraries normally. Set android.useAndroidX=true for AndroidX or Compose projects.")
