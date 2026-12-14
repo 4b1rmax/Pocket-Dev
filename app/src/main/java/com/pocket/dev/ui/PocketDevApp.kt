@@ -2409,7 +2409,6 @@ private fun RootScreenHost(
             }
         }
     }
-    }
     if (showQuickTerminal) {
         QuickTerminalSheet(
             onDismiss = { showQuickTerminal = false },
@@ -3179,8 +3178,7 @@ private fun ProviderCredentialsStep(
                 }
             }
         }
-        item {
-            OutlinedButton(
+        OutlinedButton(
                 onClick = {
                     if (models.isEmpty()) discoverModels() else showModels = true
                 },
