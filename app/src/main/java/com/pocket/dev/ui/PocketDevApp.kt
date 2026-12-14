@@ -3400,7 +3400,7 @@ private fun ProjectsScreen(
                         )
                     }
                     OutlinedButton(
-                        onClick = { pickFolderLauncher.launch(Unit) },
+                        onClick = { pickFolderLauncher.launch(null) },
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
