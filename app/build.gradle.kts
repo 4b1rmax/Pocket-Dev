@@ -18,10 +18,6 @@ val testSecrets = Properties().apply {
     val secretsFile = rootProject.file("test-secrets.properties")
     if (secretsFile.isFile) secretsFile.inputStream().use(::load)
 }
-val playBuild = providers.gradleProperty("playBuild").orNull?.toBoolean() == true ||
-    providers.gradleProperty("playFeasibility").orNull?.toBoolean() == true
-val privacyPolicyUrl = providers.gradleProperty("privacyPolicyUrl").orNull
-    ?: "https://github.com/techjarves/Mobile-Harness/blob/main/PRIVACY.md"
 val uploadStorePath = providers.environmentVariable("MH_UPLOAD_STORE_FILE").orNull
 val uploadStorePassword = providers.environmentVariable("MH_UPLOAD_STORE_PASSWORD").orNull
 val uploadKeyAlias = providers.environmentVariable("MH_UPLOAD_KEY_ALIAS").orNull
@@ -32,10 +28,6 @@ val hasUploadSigning = listOf(
     uploadKeyAlias,
     uploadKeyPassword,
 ).all { !it.isNullOrBlank() }
-val runtimeReleaseBaseUrl =
-    "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4"
-val appUpdateManifestUrl =
-    "https://github.com/techjarves/Mobile-Harness/releases/latest/download/mobile-harness-update.json"
 val runtimeBundleDir = rootProject.layout.projectDirectory.dir("dist/runtime-bundles")
 val generatedRuntimeAssets = layout.buildDirectory.dir("generated/runtime-assets")
 
@@ -53,7 +45,7 @@ fun buildConfigString(value: String): String =
     "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
-    namespace = "com.jarves.mh"
+    namespace = "com.pocket.dev"
     compileSdk = 36
     // NDK 28 emits flexible-page-size binaries for the static PRoot loader.
     // NDK 26 accepted the max-page-size flag but still produced 4 KiB LOAD
@@ -78,15 +70,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.jarves.mh"
+        applicationId = "com.pocket.dev"
         minSdk = 28
-        // The direct APK retains the proven target-28 PRoot execution path. The
-        // Play build targets current Android while its runtime path is validated.
-        targetSdk = if (playBuild) 36 else 28
-        // Keep literal defaults so F-Droid's static manifest parser can detect
-        // the tagged release. Gradle properties may still override Play builds.
-        versionCode = 12
-        versionName = "1.0.11"
+        targetSdk = 28
+        // Fresh start for pocket Dev. Gradle properties may still override.
+        versionCode = 1
+        versionName = "1.0.0"
         providers.gradleProperty("appVersionCode").orNull?.toIntOrNull()?.let { versionCode = it }
         providers.gradleProperty("appVersionName").orNull?.let { versionName = it }
 
@@ -94,9 +83,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
-
-        buildConfigField("boolean", "IS_PLAY_BUILD", playBuild.toString())
-        buildConfigField("String", "PRIVACY_POLICY_URL", buildConfigString(privacyPolicyUrl))
 
         buildConfigField(
             "String",
@@ -110,15 +96,11 @@ android {
         create("online") {
             dimension = "runtimeDelivery"
             buildConfigField("boolean", "OFFLINE_RUNTIME_BUNDLES", "false")
-            buildConfigField("String", "RUNTIME_RELEASE_BASE_URL", buildConfigString(runtimeReleaseBaseUrl))
-            buildConfigField("String", "APP_UPDATE_MANIFEST_URL", buildConfigString(appUpdateManifestUrl))
             buildConfigField("String", "APP_VARIANT", "\"online\"")
         }
         create("offline") {
             dimension = "runtimeDelivery"
             buildConfigField("boolean", "OFFLINE_RUNTIME_BUNDLES", "true")
-            buildConfigField("String", "RUNTIME_RELEASE_BASE_URL", buildConfigString(runtimeReleaseBaseUrl))
-            buildConfigField("String", "APP_UPDATE_MANIFEST_URL", buildConfigString(appUpdateManifestUrl))
             buildConfigField("String", "APP_VARIANT", "\"offline\"")
         }
     }
@@ -182,20 +164,6 @@ tasks.matching { it.name.startsWith("mergeOffline") && it.name.endsWith("Assets"
 
 tasks.matching { it.name.contains("Offline") && it.name.contains("lint", ignoreCase = true) }
     .configureEach { dependsOn(prepareOfflineRuntimeAssets) }
-
-tasks.register("playReadinessCheck") {
-    group = "verification"
-    description = "Checks configuration required before uploading a Mobile Harness Play bundle."
-    doLast {
-        check(playBuild) { "Run with -PplayBuild=true." }
-        check(privacyPolicyUrl.startsWith("https://")) {
-            "privacyPolicyUrl must be a public HTTPS URL."
-        }
-        check(hasUploadSigning) {
-            "Set MH_UPLOAD_STORE_FILE, MH_UPLOAD_STORE_PASSWORD, MH_UPLOAD_KEY_ALIAS, and MH_UPLOAD_KEY_PASSWORD."
-        }
-    }
-}
 
 // AGP silently skips the v1 (JAR) signature whenever minSdk >= 24, even with
 // enableV1Signing = true, so release APKs shipped with v2 only. Several OEM
