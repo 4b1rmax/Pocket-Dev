@@ -11,31 +11,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-val PocketOrange = Color(0xFFF28C52)
-val PocketBlue = Color(0xFF8EA8FF)
-val PocketGreen = Color(0xFF69D69E)
-val PocketBackground = Color(0xFF0B0E14)
-val PocketSurface = Color(0xFF131821)
-val PocketSurfaceVariant = Color(0xFF1B222D)
-val PocketOutline = Color(0xFF2A3240)
+val PocketPrimary = Color(0xFF8B5CF6)
+val PocketSecondary = Color(0xFF22D3EE)
+val PocketBackground = Color(0xFF12101B)
+val PocketSurface = Color(0xFF1C1929)
+val PocketSurfaceVariant = Color(0xFF252036)
+val PocketOutline = Color(0xFFFFFFFF12)
 
 private val DarkColors = darkColorScheme(
-    primary = PocketOrange,
-    onPrimary = Color(0xFF241107),
-    primaryContainer = Color(0xFF42281D),
-    onPrimaryContainer = Color(0xFFFFDDCC),
-    secondary = PocketBlue,
-    onSecondary = Color(0xFF001F58),
-    tertiary = PocketGreen,
-    onTertiary = Color(0xFF00391E),
+    primary = PocketPrimary,
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF3B1F6B),
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    secondary = PocketSecondary,
+    onSecondary = Color(0xFF001F3D),
+    tertiary = PocketSecondary,
+    onTertiary = Color(0xFF001F3D),
     background = PocketBackground,
-    onBackground = Color(0xFFE6EDF3),
+    onBackground = Color(0xFFFFFFFF),
     surface = PocketSurface,
-    onSurface = Color(0xFFE6EDF3),
+    onSurface = Color(0xFFFFFFFF),
     surfaceVariant = PocketSurfaceVariant,
-    onSurfaceVariant = Color(0xFF9AA0A6),
+    onSurfaceVariant = Color(0xFFA8A2B8),
     outline = PocketOutline,
-    outlineVariant = Color(0xFF333B4A),
+    outlineVariant = Color(0xFFFFFFFF12),
 )
 
 private val LightColors = lightColorScheme(

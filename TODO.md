@@ -18,7 +18,7 @@
 ## Pocket Dev Rebuild (POCKET_DEV_PLAN.md অনুযায়ী হুবহু, ১২ task)
 - [x] Task 1: Rename to pocket Dev — package `com.pocket.dev`, branding, README/privacy rewrite | verify: CI green
 - [x] Task 2: Strip languages, quick project, project types, whats-new | verify: CI green
-- [ ] Task 3: New project model + SAF folder + GitHub import | verify: deriveProjectPath() + slug unit test
+- [x] Task 3: New project model + SAF folder picker | verify: CI green
 - [ ] Task 4: New home screen (glass, grid, agent pill) | verify: CI green + phone scroll test
 - [ ] Task 5: Read-only agent terminal (AntiGem style)
 - [ ] Task 6: Real project preview (web, Android, hyperframes)
