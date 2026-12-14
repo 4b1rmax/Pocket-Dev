@@ -3857,7 +3857,7 @@ private fun ProjectsScreen(
                         onOpen = { onOpen(project) },
                         onRename = { onRenameProject(project.id, it) },
                         onDelete = { onDeleteProject(project.id) },
-                        onOpenAnimeStudio = { viewModel.openAnimeStudio(it) },
+                        onOpenAnimeStudio = { viewModel.openAnimeStudio(project.rootPath) },
                     )
                 }
             }
