@@ -67,8 +67,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.GridCells
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -105,6 +107,8 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.NavigateNext
+import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dns
@@ -261,6 +265,7 @@ import com.pocket.dev.network.GitHubRepository
 import com.pocket.dev.ui.theme.PocketBlue
 import com.pocket.dev.ui.theme.PocketGreen
 import com.pocket.dev.ui.theme.PocketOrange
+import com.pocket.dev.ui.theme.PocketSecondary
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -2274,165 +2279,133 @@ private fun RootScreenHost(
                         onInstallUpdate = viewModel::installAppUpdate,
                         onOpenAnimeStudio = viewModel::openAnimeStudio,
                     )
-                    // Agent pill overlay at bottom (only on Projects/Home screen)
-                    if (screen == RootScreen.PROJECTS) {
-                        Box(
+                    RootScreen.AGENT -> AgentScreen(
+                        state = state,
+                        onSaveProvider = { profile, key ->
+                            viewModel.updateProvider(profile, key)
+                        },
+                        onDiscoverModels = viewModel::discoverModels,
+                        onValidateProvider = viewModel::validateProvider,
+                        onPing = viewModel::pingApi,
+                        getSavedApiKey = viewModel::getSavedApiKey,
+                        getSavedApiKeys = viewModel::getSavedApiKeys,
+                        onAddApiKey = viewModel::addApiKey,
+                        onActivateApiKey = viewModel::activateApiKey,
+                        onRemoveApiKey = viewModel::removeApiKey,
+                        onSelectAgent = viewModel::selectAgent,
+                        onInstallAgent = viewModel::installAgent,
+                        onCheckAgentUpdates = viewModel::checkAgentUpdates,
+                        onUpdateAgent = viewModel::updateAgent,
+                        onStartAntigravityLogin = viewModel::startAntigravityLogin,
+                        onSubmitAntigravityCode = viewModel::submitAntigravityCode,
+                        onLogoutAntigravity = viewModel::logoutAntigravity,
+                        onRefreshAntigravityModels = viewModel::refreshAntigravityModels,
+                        onSetAntigravityModel = viewModel::setAntigravityModel,
+                        onSetAntigravityEffort = viewModel::setAntigravityEffort,
+                        onOpenMcpServers = onOpenMcpServers,
+                    )
+                    RootScreen.SETTINGS -> SettingsScreen(
+                        state = state,
+                        onOpenSkills = onOpenSkills,
+                        onOpenMcpServers = onOpenMcpServers,
+                        showBackupDot = !state.backupFeatureSeen,
+                        onBackupOpened = viewModel::markBackupFeatureSeen,
+                        onSaveProvider = { profile, key ->
+                            viewModel.updateProvider(profile, key)
+                        },
+                        onDiscoverModels = viewModel::discoverModels,
+                        onValidateProvider = viewModel::validateProvider,
+                        onSetThemeMode = viewModel::setThemeMode,
+                        onPing = viewModel::pingApi,
+                        onClearTerminal = viewModel::clearTerminal,
+                        getSavedApiKey = viewModel::getSavedApiKey,
+                        getSavedApiKeys = viewModel::getSavedApiKeys,
+                        onAddApiKey = viewModel::addApiKey,
+                        onActivateApiKey = viewModel::activateApiKey,
+                        onRemoveApiKey = viewModel::removeApiKey,
+                        onInstallDevStack = viewModel::installDevStack,
+                        onRemoveDevStack = viewModel::removeDevStack,
+                        onInstallAgent = viewModel::installAgent,
+                        onCheckAgentUpdates = viewModel::checkAgentUpdates,
+                        onUpdateAgent = viewModel::updateAgent,
+                        onStartAntigravityLogin = viewModel::startAntigravityLogin,
+                        onSubmitAntigravityCode = viewModel::submitAntigravityCode,
+                        onLogoutAntigravity = viewModel::logoutAntigravity,
+                        onRefreshAntigravityModels = viewModel::refreshAntigravityModels,
+                        onSetAntigravityModel = viewModel::setAntigravityModel,
+                        onSetAntigravityEffort = viewModel::setAntigravityEffort,
+                        initialDebugUpdateManifestUrl = viewModel.debugUpdateManifestUrl(),
+                        onSetDebugUpdateManifestUrl = viewModel::setDebugUpdateManifestUrl,
+                        onClearDebugUpdateManifestUrl = viewModel::clearDebugUpdateManifestUrl,
+                        onRefreshDiagnostics = viewModel::refreshDeveloperDiagnostics,
+                        onStopInactiveProcesses = viewModel::stopInactiveDeveloperProcesses,
+                        onClearRuntimeCache = viewModel::clearDeveloperRuntimeCache,
+                    )
+                }
+
+                // Agent pill overlay at bottom (only on Projects/Home screen)
+                if (screen == RootScreen.PROJECTS) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 40.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        Card(
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 40.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth(0.85f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
-                            Card(
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth(0.85f)
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(24.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                ),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .size(32.dp)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    CircleShape(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(32.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.RocketLaunch,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            state.agentKind.title,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                        )
-                                        Text(
-                                            "Agent available · tap to start session",
-                                            fontSize = 10.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Spacer()
-                                    IconButton(
-                                        onClick = { /* open agent selection */ },
-                                    ) {
-                                        Icon(Icons.Default.NavigateNext, contentDescription = null)
-                                    }
+                                    Icon(
+                                        Icons.Default.RocketLaunch,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        state.agentKind.title,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        "Agent available · tap to start session",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer()
+                                IconButton(
+                                    onClick = { /* open agent selection */ },
+                                ) {
+                                    Icon(Icons.Default.NavigateNext, contentDescription = null)
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            val openAnimeProject = animeStudioProject
-            if (openAnimeProject != null) {
-                AnimeStudioScreen(
-                    projectPath = openAnimeProject,
-                    onBack = { animeStudioProject = null },
-                    onOpenFile = { file ->
-                        // Handle file open from anime studio
-                    },
-                    onSendFeedback = { feedback ->
-                        viewModel.sendPrompt(feedback, null)
-                    }
-                )
-            } else {
-                when (screen) {
-                    RootScreen.PROJECTS -> ProjectsScreen(
-                        state = state,
-                        listState = projectsListState,
-                        onOpen = viewModel::openProject,
-                        onCreate = viewModel::createProject,
-                        onBringExisting = viewModel::bringExistingProject,
-                        onImportZip = viewModel::importZipProject,
-                        onCloneGit = viewModel::clonePublicGitRepository,
-                        onStartGitHubLogin = viewModel::startGitHubLogin,
-                        onGenerateNewGitHubCode = viewModel::generateNewGitHubCode,
-                        onRefreshGitHub = viewModel::refreshGitHubRepositories,
-                        onDisconnectGitHub = viewModel::disconnectGitHub,
-                        onCloneGitHub = viewModel::cloneGitHubRepository,
-                        onRenameProject = viewModel::renameProject,
-                        onDeleteProject = viewModel::deleteProject,
-                        onSettings = { screen = RootScreen.SETTINGS },
-                        onPing = viewModel::pingApi,
-                        onToggleTheme = viewModel::toggleTheme,
-                        onInstallUpdate = viewModel::installAppUpdate,
-                        onOpenAnimeStudio = viewModel::openAnimeStudio,
-                    )
-                RootScreen.AGENT -> AgentScreen(
-                    state = state,
-                    onSaveProvider = { profile, key ->
-                        viewModel.updateProvider(profile, key)
-                    },
-                    onDiscoverModels = viewModel::discoverModels,
-                    onValidateProvider = viewModel::validateProvider,
-                    onPing = viewModel::pingApi,
-                    getSavedApiKey = viewModel::getSavedApiKey,
-                    getSavedApiKeys = viewModel::getSavedApiKeys,
-                    onAddApiKey = viewModel::addApiKey,
-                    onActivateApiKey = viewModel::activateApiKey,
-                    onRemoveApiKey = viewModel::removeApiKey,
-                    onSelectAgent = viewModel::selectAgent,
-                    onInstallAgent = viewModel::installAgent,
-                    onCheckAgentUpdates = viewModel::checkAgentUpdates,
-                    onUpdateAgent = viewModel::updateAgent,
-                    onStartAntigravityLogin = viewModel::startAntigravityLogin,
-                    onSubmitAntigravityCode = viewModel::submitAntigravityCode,
-                    onLogoutAntigravity = viewModel::logoutAntigravity,
-                    onRefreshAntigravityModels = viewModel::refreshAntigravityModels,
-                    onSetAntigravityModel = viewModel::setAntigravityModel,
-                    onSetAntigravityEffort = viewModel::setAntigravityEffort,
-                    onOpenMcpServers = onOpenMcpServers,
-                )
-                RootScreen.SETTINGS -> SettingsScreen(
-                    state = state,
-                    onOpenSkills = onOpenSkills,
-                    onOpenMcpServers = onOpenMcpServers,
-                    showBackupDot = !state.backupFeatureSeen,
-                    onBackupOpened = viewModel::markBackupFeatureSeen,
-                    onSaveProvider = { profile, key ->
-                        viewModel.updateProvider(profile, key)
-                    },
-                    onDiscoverModels = viewModel::discoverModels,
-                    onValidateProvider = viewModel::validateProvider,
-                    onSetThemeMode = viewModel::setThemeMode,
-                    onPing = viewModel::pingApi,
-                    onClearTerminal = viewModel::clearTerminal,
-                    getSavedApiKey = viewModel::getSavedApiKey,
-                    getSavedApiKeys = viewModel::getSavedApiKeys,
-                    onAddApiKey = viewModel::addApiKey,
-                    onActivateApiKey = viewModel::activateApiKey,
-                    onRemoveApiKey = viewModel::removeApiKey,
-                    onInstallDevStack = viewModel::installDevStack,
-                    onRemoveDevStack = viewModel::removeDevStack,
-                    onInstallAgent = viewModel::installAgent,
-                    onCheckAgentUpdates = viewModel::checkAgentUpdates,
-                    onUpdateAgent = viewModel::updateAgent,
-                    onStartAntigravityLogin = viewModel::startAntigravityLogin,
-                    onSubmitAntigravityCode = viewModel::submitAntigravityCode,
-                    onLogoutAntigravity = viewModel::logoutAntigravity,
-                    onRefreshAntigravityModels = viewModel::refreshAntigravityModels,
-                    onSetAntigravityModel = viewModel::setAntigravityModel,
-                    onSetAntigravityEffort = viewModel::setAntigravityEffort,
-                    initialDebugUpdateManifestUrl = viewModel.debugUpdateManifestUrl(),
-                    onSetDebugUpdateManifestUrl = viewModel::setDebugUpdateManifestUrl,
-                    onClearDebugUpdateManifestUrl = viewModel::clearDebugUpdateManifestUrl,
-                    onRefreshDiagnostics = viewModel::refreshDeveloperDiagnostics,
-                    onStopInactiveProcesses = viewModel::stopInactiveDeveloperProcesses,
-                    onClearRuntimeCache = viewModel::clearDeveloperRuntimeCache,
-                )
             }
         }
     }
@@ -3224,21 +3197,19 @@ private fun ProviderCredentialsStep(
             }
         }
         if (status != null) {
-            item {
+            Text(
+                status.orEmpty(),
+                color = if (statusOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                fontSize = 13.sp,
+            )
+            statusDetails?.takeIf(String::isNotBlank)?.let { details ->
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    status.orEmpty(),
-                    color = if (statusOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp,
+                    details,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                 )
-                statusDetails?.takeIf(String::isNotBlank)?.let { details ->
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        details,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                    )
-                }
             }
         }
         item {
@@ -3586,24 +3557,21 @@ private fun ProjectsScreen(
             Spacer(Modifier.height(8.dp))
 
             // Projects header
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.projects_your_projects), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Spacer()
-                    Text(
-                        "${projects.size} project${if (projects.size != 1) "s" else ""}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.projects_your_projects), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Spacer()
+                Text(
+                    "${projects.size} project${if (projects.size != 1) "s" else ""}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             if (projects.isEmpty()) {
-                item {
-                    Surface(
+                Surface(
                         modifier = Modifier.fillMaxWidth().height(300.dp),
                         shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
