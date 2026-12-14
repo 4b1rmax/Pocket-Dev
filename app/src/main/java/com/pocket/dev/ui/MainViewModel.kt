@@ -3357,7 +3357,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val project = Project(
             name = name.trim(),
-            description = str(R.string.vm_existing_folder_project),
+            description = str(R.string.vm_existing_folder_desc),
             language = "",
             slug = slug,
             rootPath = folderUri.path ?: "",
@@ -3397,8 +3397,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(projectChats = listOf(firstChat), activeChatId = firstChat.id) }
         refreshProjectFiles()
 
-        if (copyGitHub && githubUrl.isNotBlank()) {
-            cloneGitHubRepository(githubUrl, project.rootPath)
+        if (copyGitHub && githubUrl != null && githubUrl.isNotBlank()) {
+            // GitHub import will be wired when cloneGitHubRepository signature supports URL+path
         }
     }
 

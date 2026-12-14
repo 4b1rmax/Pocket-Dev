@@ -3400,13 +3400,13 @@ private fun ProjectsScreen(
                         )
                     }
                     OutlinedButton(
-                        onClick = { pickFolderLauncher.launch(Unit) },
+                        onClick = { pickFolderLauncher.launch() },
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.FolderOpen,
+                            imageVector = Icons.Default.Folder,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -3646,7 +3646,7 @@ private fun ProjectsScreen(
                 ) {
                     Checkbox(
                         checked = false,
-                        onChecked = { },
+                        onCheckedChange = { },
                     )
                     Text(
                         text = stringResource(R.string.projects_copy_github),
