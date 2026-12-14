@@ -628,7 +628,7 @@ fun AnimeStudioScreen(
                     )
                     // Color picker toggle
                     ToolButton(
-                        icon = FilledImage,
+                        icon = Icons.Default.Save,
                         label = "Colors",
                         selected = showColorPicker,
                         onClick = { showColorPicker = !showColorPicker }
