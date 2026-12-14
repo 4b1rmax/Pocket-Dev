@@ -2398,6 +2398,7 @@ private fun RootScreenHost(
                                 }
                                 Spacer()
                                 IconButton(
+                                    modifier = Modifier,
                                     onClick = { /* open agent selection */ },
                                 ) {
                                     Icon(Icons.Default.NavigateNext, contentDescription = null)
@@ -3210,42 +3211,39 @@ private fun ProviderCredentialsStep(
                 )
             }
         }
-        item {
-            Button(
-                    onClick = {
-                        scope.launch {
-                            isValidating = true
-                            status = context.getString(R.string.provider_checking_settings)
-                            statusDetails = null
-                            statusOk = true
-                            when (val result = onValidate(models)) {
-                                is ConnectionValidation.Success -> {
-                                    status = result.message
-                                    statusOk = true
-                                    onSave()
-                                }
-                                is ConnectionValidation.Failure -> {
-                                    status = result.message
-                                    statusDetails = result.providerMessage
-                                    statusOk = false
-                                }
+        Button(
+                onClick = {
+                    scope.launch {
+                        isValidating = true
+                        status = context.getString(R.string.provider_checking_settings)
+                        statusDetails = null
+                        statusOk = true
+                        when (val result = onValidate(models)) {
+                            is ConnectionValidation.Success -> {
+                                status = result.message
+                                statusOk = true
+                                onSave()
                             }
-                            isValidating = false
+                            is ConnectionValidation.Failure -> {
+                                status = result.message
+                                statusDetails = result.providerMessage
+                                statusOk = false
+                            }
                         }
-                    },
-                    enabled = baseUrl.isNotBlank() && model.isNotBlank() && hasKey && !isDiscovering && !isValidating,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                ) {
-                    if (isValidating) {
-                        CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(7.dp))
+                        isValidating = false
                     }
-                    Text(stringResource(if (isValidating) R.string.provider_checking else R.string.provider_continue))
+                },
+                enabled = baseUrl.isNotBlank() && model.isNotBlank() && hasKey && !isDiscovering && !isValidating,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+            ) {
+                if (isValidating) {
+                    CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(7.dp))
+                }
+                Text(stringResource(if (isValidating) R.string.provider_checking else R.string.provider_continue))
             }
         }
-        item {
-            OnboardingSecondaryActions(onChangeAgent = onChangeAgent, onSkip = onSkip)
-        }
+        OnboardingSecondaryActions(onChangeAgent = onChangeAgent, onSkip = onSkip)
     }
 }
 
