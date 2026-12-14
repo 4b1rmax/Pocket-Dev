@@ -100,8 +100,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -511,6 +510,11 @@ fun AnimeStudioScreen(
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .padding(12.dp)
+                        .background(
+                            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .padding(8.dp)
                 ) {
                     Column(
                         Modifier.fillMaxSize(),
@@ -563,11 +567,6 @@ fun AnimeStudioScreen(
                             }
                         }
                     }
-                        .background(
-                            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .padding(8.dp)
                 }
 
                 // ──────────────────────────────────────────────────
@@ -629,7 +628,7 @@ fun AnimeStudioScreen(
                     )
                     // Color picker toggle
                     ToolButton(
-                        icon = FilledImage,
+                        icon = Icons.Default.Palette,
                         label = "Colors",
                         selected = showColorPicker,
                         onClick = { showColorPicker = !showColorPicker }
@@ -802,39 +801,37 @@ fun SketchCanvas(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    val start = awaitFirstDown()
-                    val points = mutableListOf<PointF>()
-                    points.add(start.position)
-
-                    val stroke = StrokePath(
-                        color = if (isEraserState.value) Color.Transparent else selectedColorState.value,
-                        width = pathWidth,
-                        points = points,
-                        isEraser = isEraserState.value,
-                    )
-                    onCurrentStrokeChangeState.value(stroke)
-
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Main)
-                        val change = event.changes.firstOrNull() ?: break
-                        if (!change.pressed) {
-                            change.consume()
-                            break
-                        }
-                        points.add(change.position)
-
-                        val updatedStroke = stroke.copy(points = points.toMutableList())
-                        onCurrentStrokeChangeState.value(updatedStroke)
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        val initial = StrokePath(
+                            color = if (isEraserState.value) Color.Transparent else selectedColorState.value,
+                            width = pathWidth,
+                            points = mutableListOf(PointF(offset.x, offset.y)),
+                            isEraser = isEraserState.value,
+                        )
+                        onCurrentStrokeChangeState.value(initial)
+                    },
+                    onDrag = { change, _ ->
                         change.consume()
+                        val current = onCurrentStrokeChangeState.value
+                        val cur = currentStroke
+                        if (cur != null) {
+                            val newPoints = cur.points.toMutableList()
+                            newPoints.add(PointF(change.position.x, change.position.y))
+                            onCurrentStrokeChangeState.value(cur.copy(points = newPoints))
+                        }
+                    },
+                    onDragEnd = {
+                        val cur = currentStroke
+                        if (cur != null && cur.points.size >= 2) {
+                            onStrokeChangeState.value(strokePathsState.value + cur)
+                        }
+                        onCurrentStrokeChangeState.value(null)
+                    },
+                    onDragCancel = {
+                        onCurrentStrokeChangeState.value(null)
                     }
-
-                    if (points.size >= 2) {
-                        val finalStroke = stroke.copy(points = points.toMutableList())
-                        onStrokeChangeState.value(strokePathsState.value + finalStroke)
-                    }
-                    onCurrentStrokeChangeState.value(null)
-                }
+                )
             }
             .background(Color.White)
     ) {
