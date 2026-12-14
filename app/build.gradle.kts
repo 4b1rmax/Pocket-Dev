@@ -29,6 +29,9 @@ val hasUploadSigning = listOf(
     uploadKeyPassword,
 ).all { !it.isNullOrBlank() }
 val runtimeBundleDir = rootProject.layout.projectDirectory.dir("dist/runtime-bundles")
+val runtimeReleaseBaseUrl = "https://github.com/abironfire1820/MOBILEHARNESS/releases/download/runtime-2026.09.4"
+val appUpdateManifestUrl = "https://github.com/abironfire1820/MOBILEHARNESS/releases/latest/download/pocket-dev-update.json"
+val privacyPolicyUrl = "https://github.com/abironfire1820/MOBILEHARNESS/blob/main/PRIVACY.md"
 val generatedRuntimeAssets = layout.buildDirectory.dir("generated/runtime-assets")
 
 val prepareOfflineRuntimeAssets = tasks.register<Sync>("prepareOfflineRuntimeAssets") {
@@ -83,6 +86,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+
+        buildConfigField("String", "RUNTIME_RELEASE_BASE_URL", buildConfigString(runtimeReleaseBaseUrl))
+        buildConfigField("String", "APP_UPDATE_MANIFEST_URL", buildConfigString(appUpdateManifestUrl))
+        buildConfigField("String", "PRIVACY_POLICY_URL", buildConfigString(privacyPolicyUrl))
 
         buildConfigField(
             "String",
