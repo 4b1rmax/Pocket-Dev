@@ -32,10 +32,6 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getBoolean("background_setup_complete", false)
         set(value) { preferences.edit().putBoolean("background_setup_complete", value).apply() }
 
-    var initialLanguageSelected: Boolean
-        get() = preferences.getBoolean("initial_language_selected", onboardingComplete || runtimeSetupComplete)
-        set(value) { preferences.edit().putBoolean("initial_language_selected", value).apply() }
-
     /** Coding agent engine the user picked during setup. Absent = pre-agent-choice install → Claude. */
     var agentKind: String
         get() = preferences.getString("agent_kind", AgentKind.CLAUDE_CODE.stableId) ?: AgentKind.CLAUDE_CODE.stableId
@@ -327,9 +323,6 @@ class AppPreferences(private val context: Context) {
                 put("slug", p.slug)
                 put("rootPath", p.rootPath)
                 put("updatedAtMillis", p.updatedAtMillis)
-                put("kind", p.kind.name)
-                put("type", p.type.name)
-                p.androidTemplate?.let { put("androidTemplate", it.name) }
             })
         }
         preferences.edit().putString("projects_json", arr.toString()).apply()
