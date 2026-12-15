@@ -2288,6 +2288,8 @@ private fun RootScreenHost(
                         onInstallAgent = viewModel::installAgent,
                         onCheckAgentUpdates = viewModel::checkAgentUpdates,
                         onUpdateAgent = viewModel::updateAgent,
+                        onInstallCatalogAgent = viewModel::installCatalogAgent,
+                        onUninstallCatalogAgent = viewModel::uninstallCatalogAgent,
                         onStartAntigravityLogin = viewModel::startAntigravityLogin,
                         onSubmitAntigravityCode = viewModel::submitAntigravityCode,
                         onLogoutAntigravity = viewModel::logoutAntigravity,

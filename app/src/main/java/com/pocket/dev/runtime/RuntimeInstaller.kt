@@ -1305,6 +1305,71 @@ class RuntimeInstaller(private val context: Context) {
         .filter { it == '\t' || it.code >= 32 }
         .take(MAX_TERMINAL_LINE)
 
+    // ── Bridge used by AgentInstaller for catalog agents (npm / pip / tarball) ──
+
+    internal suspend fun runGuestCommandForAgent(
+        command: String,
+        displayCommand: String,
+        timeoutMs: Long,
+        failureMessage: String,
+        onProgress: suspend (RuntimeInstallProgress) -> Unit,
+    ) {
+        runGuestCommand(
+            proot = installedRuntime().proot,
+            command = command,
+            displayCommand = displayCommand,
+            fraction = 0.05f,
+            timeoutMs = timeoutMs,
+            onProgress = onProgress,
+            failureMessage = failureMessage,
+        )
+    }
+
+    internal suspend fun verifyGuestForAgent(command: String, failureMessage: String): String =
+        verifyGuest(installedRuntime().proot, command, failureMessage)
+
+    internal fun guestFile(guestPath: String): File = File(rootfs, guestPath.removePrefix("/"))
+
+    internal suspend fun downloadForAgent(
+        url: String,
+        destination: File,
+        expectedSha256: String,
+        onBytes: suspend (downloaded: Long, total: Long) -> Unit,
+    ) {
+        if (expectedSha256.isNotBlank()) {
+            downloadVerified(url, destination, expectedSha256, onBytes = onBytes)
+            return
+        }
+        // No published checksum: still require HTTPS, a non-empty body and a valid archive at
+        // extraction time. Never follow the URL from a plain HTTP origin.
+        check(url.startsWith("https://")) { "Agent downloads must use HTTPS" }
+        destination.parentFile?.mkdirs()
+        val temporary = File(destination.parentFile, "${destination.name}.part")
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 20_000
+        connection.readTimeout = 120_000
+        connection.instanceFollowRedirects = true
+        check(connection.responseCode in 200..299) { str(R.string.rt_install_download_failed_http, connection.responseCode) }
+        val total = connection.contentLengthLong
+        connection.inputStream.use { input ->
+            FileOutputStream(temporary).use { output ->
+                val buffer = ByteArray(128 * 1024)
+                var downloaded = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    downloaded += count
+                    onBytes(downloaded, total)
+                }
+                check(downloaded > 0L) { "Downloaded file was empty" }
+            }
+        }
+        connection.disconnect()
+        destination.delete()
+        check(temporary.renameTo(destination)) { "Could not finish download" }
+    }
+
     private suspend fun verifyGuest(proot: File, command: String, failureMessage: String): String {
         val verify = process(
             proot = proot,

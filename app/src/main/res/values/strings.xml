@@ -386,4 +386,24 @@
     <string name="agent_catalog_subtitle">Nothing is built in. These agents have no installer in this build yet.</string>
     <string name="agent_catalog_coming_soon">Coming soon</string>
     <string name="agent_catalog_size_mb">~%1$d MB</string>
+    <string name="agent_catalog_install">Install</string>
+    <string name="agent_catalog_uninstall">Uninstall</string>
+    <string name="agent_catalog_installed">Installed · %1$s</string>
+    <string name="ai_agent_install_runtime_required">Set up the Core runtime before downloading agents.</string>
+    <string name="ai_agent_install_python_required">Install the Python stack before adding this agent.</string>
+    <string name="ai_agent_install_kind_unsupported">%1$s needs its dedicated installer and is not downloadable yet.</string>
+    <string name="ai_agent_install_preparing">Preparing %1$s…</string>
+    <string name="ai_agent_install_downloading">Downloading %1$s…</string>
+    <string name="ai_agent_install_extracting">Extracting %1$s…</string>
+    <string name="ai_agent_install_extracted">Files extracted</string>
+    <string name="ai_agent_install_verifying">Verifying %1$s…</string>
+    <string name="ai_agent_install_verify_failed">%1$s did not report a version</string>
+    <string name="ai_agent_install_failed">%1$s could not be installed</string>
+    <string name="ai_agent_install_archive_invalid">The %1$s download is not a valid archive</string>
+    <string name="ai_agent_install_binary_missing">The %1$s binary was not found after installation</string>
+    <string name="ai_agent_install_ready">%1$s %2$s is ready</string>
+    <string name="ai_agent_install_done">%1$s installed</string>
+    <string name="ai_agent_uninstall_failed">%1$s could not be removed</string>
+    <string name="ai_agent_uninstall_done">%1$s removed</string>
+    <string name="ai_agent_install_busy">Wait for the current install to finish</string>
 </resources>

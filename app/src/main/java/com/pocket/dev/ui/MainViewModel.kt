@@ -28,6 +28,8 @@ import com.pocket.dev.data.ApiKeyVault
 import com.pocket.dev.data.ApiKeyInfo
 import com.pocket.dev.data.AppPreferences
 import com.pocket.dev.model.ActivityItem
+import com.pocket.dev.model.AgentCatalog
+import com.pocket.dev.model.AgentDefinition
 import com.pocket.dev.model.AgentKind
 import com.pocket.dev.model.ChangeItem
 import com.pocket.dev.model.ChatMessage
@@ -49,6 +51,7 @@ import com.pocket.dev.network.ModelDiscoveryResult
 import com.pocket.dev.network.ProviderApiClient
 import com.pocket.dev.network.GitHubRepository
 import com.pocket.dev.runtime.ClaudeRuntimeBridge
+import com.pocket.dev.runtime.AgentInstaller
 import com.pocket.dev.runtime.AgentRegistry
 import com.pocket.dev.runtime.AgentUpdateInfo
 import com.pocket.dev.runtime.AntigravityAuthController
@@ -373,6 +376,10 @@ data class AppUiState(
     val agentKind: AgentKind = AgentKind.CLAUDE_CODE,
     val primaryAgentKind: AgentKind = AgentKind.CLAUDE_CODE,
     val installedAgentVersions: Map<AgentKind, String> = emptyMap(),
+    val installedCatalogAgents: Map<String, String> = emptyMap(),
+    val catalogAgentInstallingId: String? = null,
+    val catalogAgentProgress: Float = 0f,
+    val catalogAgentMessage: String? = null,
     val agentInstalling: AgentKind? = null,
     val agentMessage: String? = null,
     val agentProgress: Float = 0f,
@@ -430,6 +437,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = AppPreferences(application)
     private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> vault.get(profile.kind.name) }
     private val installer = RuntimeInstaller(application)
+    private val agentInstaller = AgentInstaller(application, installer)
+    private val catalogAgents: List<AgentDefinition> by lazy { AgentCatalog.load(application) }
     private val workspaceGit = WorkspaceGit(installer, application.cacheDir)
     private var workspaceGitRefresh = 0L
     private val antigravityRuntime = AntigravityRuntimeBridge(
@@ -534,6 +543,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        refreshCatalogAgents()
         viewModelScope.launch {
             AndroidAppInstaller.events.collect { event ->
                 if (event.operationId != pendingAndroidInstallId) return@collect
@@ -2565,6 +2575,97 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     agentMessage = result.fold(
                         onSuccess = { str(R.string.vm_agent_ready, kind.localizedTitle(getApplication())) },
                         onFailure = { _ -> result.exceptionOrNull()?.message?.take(200) ?: str(R.string.vm_install_failed_named, kind.localizedTitle(getApplication())) },
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Re-reads which catalog agents are installed. Cheap: markers only, no network. */
+    fun refreshCatalogAgents() {
+        viewModelScope.launch {
+            val versions = withContext(Dispatchers.IO) {
+                runCatching { agentInstaller.installedVersions(catalogAgents) }.getOrDefault(emptyMap())
+            }
+            _state.update { it.copy(installedCatalogAgents = versions) }
+        }
+    }
+
+    /** Installs a catalog-only agent (generic CLI) without switching the active coding agent. */
+    fun installCatalogAgent(id: String) {
+        val current = _state.value
+        if (current.catalogAgentInstallingId != null || current.agentInstalling != null || current.agentUpdating != null) {
+            _state.update { it.copy(toastMessage = str(R.string.ai_agent_install_busy)) }
+            return
+        }
+        viewModelScope.launch {
+            val definition = withContext(Dispatchers.IO) {
+                catalogAgents.firstOrNull { it.id == id && it.supportedKind == null }
+            } ?: return@launch
+            _state.update {
+                it.copy(
+                    catalogAgentInstallingId = id,
+                    catalogAgentProgress = 0f,
+                    catalogAgentMessage = str(R.string.ai_agent_install_preparing, definition.name),
+                )
+            }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    agentInstaller.install(definition) { progress ->
+                        _state.update { state ->
+                            state.copy(
+                                catalogAgentMessage = progress.message,
+                                catalogAgentProgress = progress.fraction.coerceIn(0f, 1f),
+                            )
+                        }
+                    }
+                }
+            }
+            result.onSuccess { version ->
+                _state.update { it.copy(installedCatalogAgents = it.installedCatalogAgents + (id to version)) }
+            }
+            _state.update { state ->
+                state.copy(
+                    catalogAgentInstallingId = null,
+                    catalogAgentProgress = 0f,
+                    catalogAgentMessage = null,
+                    toastMessage = result.fold(
+                        onSuccess = { str(R.string.ai_agent_install_done, definition.name) },
+                        onFailure = { error ->
+                            error.message?.take(200) ?: str(R.string.ai_agent_install_failed, definition.name)
+                        },
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Removes a catalog agent and its download. Built-in adapters use their own flow. */
+    fun uninstallCatalogAgent(id: String) {
+        val current = _state.value
+        if (current.catalogAgentInstallingId != null) {
+            _state.update { it.copy(toastMessage = str(R.string.ai_agent_install_busy)) }
+            return
+        }
+        viewModelScope.launch {
+            val definition = withContext(Dispatchers.IO) {
+                catalogAgents.firstOrNull { it.id == id && it.supportedKind == null }
+            } ?: return@launch
+            val result = withContext(Dispatchers.IO) {
+                runCatching { agentInstaller.uninstall(definition) }
+            }
+            _state.update { state ->
+                state.copy(
+                    installedCatalogAgents = if (result.isSuccess) {
+                        state.installedCatalogAgents - id
+                    } else {
+                        state.installedCatalogAgents
+                    },
+                    toastMessage = result.fold(
+                        onSuccess = { str(R.string.ai_agent_uninstall_done, definition.name) },
+                        onFailure = { error ->
+                            error.message?.take(200) ?: str(R.string.ai_agent_uninstall_failed, definition.name)
+                        },
                     ),
                 )
             }

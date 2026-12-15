@@ -218,6 +218,8 @@ fun AgentScreen(
     onInstallAgent: (AgentKind) -> Unit = {},
     onCheckAgentUpdates: () -> Unit = {},
     onUpdateAgent: (AgentKind) -> Unit = {},
+    onInstallCatalogAgent: (String) -> Unit = {},
+    onUninstallCatalogAgent: (String) -> Unit = {},
     onStartAntigravityLogin: () -> Unit = {},
     onSubmitAntigravityCode: (String) -> Unit = {},
     onLogoutAntigravity: () -> Unit = {},
@@ -1023,7 +1025,15 @@ fun AgentScreen(
 
             if (upcomingAgents.isNotEmpty()) {
                 item(key = "agent-catalog") {
-                    AgentCatalogSection(upcomingAgents)
+                    AgentCatalogSection(
+                        agents = upcomingAgents,
+                        installed = state.installedCatalogAgents,
+                        installingId = state.catalogAgentInstallingId,
+                        progress = state.catalogAgentProgress,
+                        installingMessage = state.catalogAgentMessage,
+                        onInstall = onInstallCatalogAgent,
+                        onUninstall = onUninstallCatalogAgent,
+                    )
                 }
             }
 
@@ -2193,7 +2203,15 @@ private fun AgentUpdateBlock(
 }
 
 @Composable
-private fun AgentCatalogSection(agents: List<AgentDefinition>) {
+private fun AgentCatalogSection(
+    agents: List<AgentDefinition>,
+    installed: Map<String, String>,
+    installingId: String?,
+    progress: Float,
+    installingMessage: String?,
+    onInstall: (String) -> Unit,
+    onUninstall: (String) -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -2202,7 +2220,7 @@ private fun AgentCatalogSection(agents: List<AgentDefinition>) {
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column {
                 Text(
@@ -2217,47 +2235,87 @@ private fun AgentCatalogSection(agents: List<AgentDefinition>) {
                 )
             }
             agents.forEach { agent ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .background(agentMarkColor(agent), RoundedCornerShape(9.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            agent.mark.take(2),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
+                val version = installed[agent.id]
+                val isInstalling = installingId == agent.id
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .background(agentMarkColor(agent), RoundedCornerShape(9.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                agent.mark.take(2),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                agent.name,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (version != null) {
+                                    stringResource(R.string.agent_catalog_installed, version)
+                                } else {
+                                    stringResource(R.string.agent_catalog_size_mb, agent.sizeMB)
+                                },
+                                fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        when {
+                            isInstalling -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                            version != null -> {
+                                TextButton(
+                                    onClick = { onUninstall(agent.id) },
+                                    enabled = installingId == null,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(32.dp),
+                                ) {
+                                    Text(stringResource(R.string.agent_catalog_uninstall), fontSize = 11.sp)
+                                }
+                            }
+                            else -> {
+                                TextButton(
+                                    onClick = { onInstall(agent.id) },
+                                    enabled = installingId == null,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(32.dp),
+                                ) {
+                                    Text(stringResource(R.string.agent_catalog_install), fontSize = 11.sp)
+                                }
+                            }
+                        }
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            agent.name,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    if (isInstalling) {
+                        LinearProgressIndicator(
+                            progress = { progress.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        Text(
-                            stringResource(R.string.agent_catalog_size_mb, agent.sizeMB),
-                            fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                    ) {
-                        Text(
-                            stringResource(R.string.agent_catalog_coming_soon),
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (installingMessage != null) {
+                            Text(
+                                installingMessage,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
