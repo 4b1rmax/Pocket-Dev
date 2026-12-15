@@ -2553,6 +2553,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             autoPingApi()
             checkForAppUpdate()
+            // FreeLLMAPI gateway auto-starts with the app when enabled (127.0.0.1 only).
+            com.pocket.dev.freellmapi.FreeLlmService.startIfEnabled(getApplication())
         } else {
             showStartupError(result.exceptionOrNull() ?: IllegalStateException(str(R.string.vm_initialization_failed)))
         }

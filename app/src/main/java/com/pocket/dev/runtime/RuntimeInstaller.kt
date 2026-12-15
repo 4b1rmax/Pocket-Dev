@@ -1726,7 +1726,8 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
     private fun extractZstdTar(archive: File, destination: File) =
         extractTarEntries(ZstdCompressorInputStream(BufferedInputStream(archive.inputStream())), destination)
 
-    private fun extractTarEntries(input: java.io.InputStream, destination: File) {
+    /** Shared tar extraction (handles symlinks/hardlinks); used by the FreeLLMAPI installer too. */
+    internal fun extractTarEntries(input: java.io.InputStream, destination: File) {
         val deferredLinks = mutableListOf<Pair<File, File>>()
         TarArchiveInputStream(input).use { tar ->
             var entry: TarArchiveEntry? = tar.nextEntry
