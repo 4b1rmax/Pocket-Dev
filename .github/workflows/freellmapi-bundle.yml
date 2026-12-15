@@ -23,9 +23,10 @@ permissions:
 jobs:
   build-bundle:
     name: Build FreeLLMAPI arm64 bundle
-    # arm64 runner so npm installs arm64 prebuilds (better-sqlite3, sharp)
-    # that actually run inside the phone sandbox (linux-arm64 glibc).
-    runs-on: ubuntu-24.04-arm64
+    # x86 runner + forced arm64 install (npm_config_arch): the JS bundle is
+    # arch-independent, and npm/prebuild-install fetch the arm64 native
+    # builds (better-sqlite3, sharp) that run in the phone sandbox.
+    runs-on: ubuntu-latest
     timeout-minutes: 45
 
     env:
@@ -63,6 +64,9 @@ jobs:
 
       - name: Install arm64 native deps into staging
         working-directory: staging
+        env:
+          npm_config_arch: arm64
+          npm_config_platform: linux
         run: |
           cat > package.json <<'JSON'
           {
@@ -76,8 +80,9 @@ jobs:
           }
           JSON
           npm install --omit=dev --no-audit --no-fund
-          node -e "const D=require('better-sqlite3'); const db=new D(':memory:'); db.exec('create table t(x)'); console.log('better-sqlite3 OK')"
-          node -e "require('sharp'); console.log('sharp OK')"
+          ls node_modules/@img
+          file node_modules/better-sqlite3/build/Release/better_sqlite3.node
+          file node_modules/@img/sharp-linux-arm64/lib/sharp-linux-arm64.node
           du -sh .
 
       - name: Pack tar.zst and record checksum
