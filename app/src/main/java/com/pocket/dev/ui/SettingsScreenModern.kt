@@ -272,7 +272,7 @@ fun SettingsScreen(
                 SettingsAccordion(
                     title = stringResource(R.string.provider_profiles_title),
                     subtitle = stringResource(R.string.provider_profiles_settings_summary, state.providerProfiles.size),
-                    icon = Icons.Default.Key,
+                    icon = Icons.Default.VpnKey,
                     expanded = false,
                     onClick = { showProviderProfiles = true },
                     opensScreen = true,
