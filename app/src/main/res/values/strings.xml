@@ -61,6 +61,19 @@
     <string name="hyperframes_reload">Reload</string>
     <string name="hyperframes_attribution">Blocks from heygen-com/hyperframes (Apache-2.0), bundled trimmed for size.</string>
 
+    <!-- First run (Task 11: single slim setup screen + two-line install dialog) -->
+    <string name="first_run_title">Set up pocket Dev</string>
+    <string name="first_run_desc">One quick download installs the coding runtime on this phone. You can change toolchains later in Settings.</string>
+    <string name="first_run_download">Download &amp; continue</string>
+    <string name="first_run_download_hint">Needs internet once; the download then runs in the background.</string>
+    <string name="first_run_notifications_title">Notifications (optional)</string>
+    <string name="first_run_notifications_desc">Used only to show task progress while the agent works in the background.</string>
+    <string name="first_run_allow_notifications">Allow notifications</string>
+    <string name="first_run_notifications_granted">Notifications allowed.</string>
+    <string name="first_run_battery_note">Tip: exclude pocket Dev from battery optimization so long agent tasks are not killed.</string>
+    <string name="first_run_installing_title">Installing…</string>
+    <string name="first_run_installing_bytes">%1$s of %2$s</string>
+
     <!-- Navigation / Bottom Tabs -->
     <string name="tab_projects">Projects</string>
     <string name="tab_agent">Agent</string>

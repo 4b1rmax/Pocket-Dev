@@ -299,7 +299,6 @@ data class AppUiState(
     val startupIndeterminate: Boolean = false,
     val startupError: String? = null,
     val startupErrorIsOffline: Boolean = false,
-    val showDetailedSetupProgress: Boolean = false,
     val onboardingComplete: Boolean = false,
     val backgroundSetupComplete: Boolean = false,
     val provider: ProviderProfile = ProviderProfile(ProviderKind.ANTHROPIC),
@@ -430,6 +429,8 @@ data class AppUiState(
     val appUpdateError: String? = null,
     val backupFeatureSeen: Boolean = true,
     val animeStudioProject: String? = null,
+    /** Task 11: false until the runtime is installed (deferred to first project open). */
+    val runtimeInstalled: Boolean = true,
     val teams: List<com.pocket.dev.model.Team> = emptyList(),
     val teamReports: List<RuntimeEvent.TeamWorkerReport> = emptyList(),
     val activeTeamId: String? = null,
@@ -2378,7 +2379,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         when {
             !installed && setupSnapshot.status == RuntimeSetupStatus.ERROR -> onSetupSnapshot(setupSnapshot)
-            !installed -> _state.update { it.copy(startupStage = StartupStage.SETUP_REQUIRED, startupProgress = 0f) }
+            // Task 11: runtime installs on demand (first project open / first prompt),
+            // not at first launch. Home stays usable; everything else is read-only.
+            !installed -> _state.update {
+                it.copy(startupStage = StartupStage.READY, startupProgress = 1f, runtimeInstalled = false)
+            }
             !preferences.onboardingComplete -> {
                 preferences.runtimeSetupComplete = true
                 _state.update { it.copy(startupStage = StartupStage.MODEL_SETUP, startupProgress = 1f) }
@@ -2400,10 +2405,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 startupIndeterminate = false,
                 startupError = null,
                 startupErrorIsOffline = false,
-                showDetailedSetupProgress = true,
             )
         }
         resumeRuntimeSetupService()
+    }
+
+    /**
+     * Task 11: install the runtime on demand. Called when the user opens a
+     * project (or sends the first prompt) before it is installed; a two-line
+     * progress dialog covers the download instead of a full setup screen.
+     */
+    fun ensureRuntimeInstalled(): Boolean {
+        if (_state.value.runtimeInstalled) return true
+        if (installer.isInstalled()) {
+            _state.update { it.copy(runtimeInstalled = true) }
+            return true
+        }
+        startRuntimeSetup()
+        return false
     }
 
     fun retryStartup() {
@@ -2450,6 +2469,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             installedDevStacks = installedStacks,
                             installedAgentVersions = installedAgents,
+                            runtimeInstalled = true,
                         )
                     }
                     if (preferences.onboardingComplete) {
@@ -2527,6 +2547,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     startupStage = StartupStage.READY,
                     startupProgress = 1f,
+                    runtimeInstalled = true,
                     installedDevStacks = installer.installedStacks(),
                     installedAgentVersions = installer.installedAgentVersions(),
                 )
@@ -3721,6 +3742,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openProject(project: Project) {
+        // Task 11: deferred runtime install starts when the first project opens.
+        ensureRuntimeInstalled()
         workspaceGitRefresh++
         _state.update { it.copy(workspaceGitStatus = emptyMap(), workspaceGitDiff = null) }
         val current = _state.value
@@ -5345,14 +5368,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    internal fun reaTarget(path: String): com.pocket.dev.network.ReaTarget? {
-        val project = _state.value.activeProject ?: return null
-        val file = safeWorkspaceFile(project, path) ?: return null
-        val app = getApplication<Application>()
-        val uri = FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-        return com.pocket.dev.network.ReaTarget(uri, file.name)
-    }
-
     fun shareWorkspaceFile(path: String) {
         val project = _state.value.activeProject ?: return
         runCatching {
@@ -5522,6 +5537,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sendPrompt(prompt: String, selectedSkill: String?) {
+        // Task 11 safety net: never start a session before the runtime exists.
+        if (!ensureRuntimeInstalled()) return
         val project = state.value.activeProject ?: return
         if (_state.value.agentKind == AgentKind.ANTIGRAVITY && _state.value.agentUpdating == AgentKind.ANTIGRAVITY) {
             _state.update { it.copy(toastMessage = it.agentUpdateMessage) }
