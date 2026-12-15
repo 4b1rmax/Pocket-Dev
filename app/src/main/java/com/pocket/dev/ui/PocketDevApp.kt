@@ -280,6 +280,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.pocket.dev.R
 import com.pocket.dev.ui.anime.AnimeStudioScreen
 import com.pocket.dev.ui.theme.AppThemeMode
+import com.pocket.dev.ui.theme.pocketGlassBorderBrush
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -1278,9 +1279,11 @@ private fun RootScreenHost(
                                 .height(48.dp),
                             shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                // Design v2 glass pill: translucent surface + soft elevation.
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
                             ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                            border = BorderStroke(1.dp, pocketGlassBorderBrush()),
                         ) {
                             Row(
                                 modifier = Modifier

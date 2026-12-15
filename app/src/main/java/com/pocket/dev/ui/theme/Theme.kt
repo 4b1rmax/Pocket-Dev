@@ -41,22 +41,24 @@ private val DarkColors = darkColorScheme(
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFD85A20),
+    // Design v2: light theme now shares the violet/cyan identity with dark
+    // (deeper violet for contrast on white), instead of the old orange/blue.
+    primary = Color(0xFF7C3AED),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFE0D2),
-    onPrimaryContainer = Color(0xFF451A08),
-    secondary = Color(0xFF3366CC),
+    primaryContainer = Color(0xFFEDE9FE),
+    onPrimaryContainer = Color(0xFF4C1D95),
+    secondary = Color(0xFF0891B2),
     onSecondary = Color(0xFFFFFFFF),
-    tertiary = Color(0xFF1B8A5A),
+    tertiary = Color(0xFF0891B2),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF6F8FA),
-    onBackground = Color(0xFF1F2328),
+    background = Color(0xFFF8F7FC),
+    onBackground = Color(0xFF1B1826),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1F2328),
-    surfaceVariant = Color(0xFFEAEFF5),
-    onSurfaceVariant = Color(0xFF57606A),
-    outline = Color(0xFFD0D7DE),
-    outlineVariant = Color(0xFFD8DEE4),
+    onSurface = Color(0xFF1B1826),
+    surfaceVariant = Color(0xFFECE9F5),
+    onSurfaceVariant = Color(0xFF5E5A75),
+    outline = Color(0xFFD9D4E8),
+    outlineVariant = Color(0xFFE2DEF0),
 )
 
 enum class AppThemeMode { SYSTEM, DARK, LIGHT }
@@ -81,6 +83,8 @@ fun PocketTheme(themeMode: AppThemeMode = AppThemeMode.SYSTEM, content: @Composa
 
     MaterialTheme(
         colorScheme = if (isDark) DarkColors else LightColors,
+        typography = PocketTypography,
+        shapes = PocketShapes,
         content = content,
     )
 }
