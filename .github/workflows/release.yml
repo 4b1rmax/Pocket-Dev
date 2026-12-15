@@ -24,6 +24,12 @@ jobs:
     env:
       GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8"
       JAVA_VERSION: "17"
+      # Signing passwords/alias must be in the job env so Gradle sees them at
+      # configuration time (hasUploadSigning); the keystore file path itself
+      # is exported by the decode step below via GITHUB_ENV.
+      MH_UPLOAD_STORE_PASSWORD: ${{ secrets.MH_UPLOAD_STORE_PASSWORD }}
+      MH_UPLOAD_KEY_ALIAS: ${{ secrets.MH_UPLOAD_KEY_ALIAS }}
+      MH_UPLOAD_KEY_PASSWORD: ${{ secrets.MH_UPLOAD_KEY_PASSWORD }}
 
     steps:
       - name: Checkout repository (sha256 repo)
