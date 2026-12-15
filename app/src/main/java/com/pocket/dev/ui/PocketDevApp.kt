@@ -42,6 +42,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -66,11 +67,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.gestures.horizontalScroll
-import androidx.compose.foundation.lazy.GridCells
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -252,7 +250,6 @@ import com.pocket.dev.runtime.AndroidLogLevel
 import com.pocket.dev.runtime.AndroidLogLine
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.ui.input.pointer.pointerInput
@@ -2240,6 +2237,9 @@ private fun RootScreenHost(
     val terminalLiveOutput by viewModel.terminalLiveOutput.collectAsStateWithLifecycle()
     val terminalCurrentCommand by viewModel.terminalCurrentCommand.collectAsStateWithLifecycle()
 
+    // No bottom nav bar any more: back from Agent/Settings returns to the project list
+    BackHandler(enabled = screen != RootScreen.PROJECTS) { screen = RootScreen.PROJECTS }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
@@ -2364,6 +2364,7 @@ private fun RootScreenHost(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { screen = RootScreen.AGENT }
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -2399,7 +2400,7 @@ private fun RootScreenHost(
                                 Spacer(Modifier)
                                 IconButton(
                                     modifier = Modifier,
-                                    onClick = { /* open agent selection */ },
+                                    onClick = { screen = RootScreen.AGENT },
                                 ) {
                                     Icon(Icons.Default.NavigateNext, contentDescription = null)
                                 }
@@ -3179,6 +3180,8 @@ private fun ProviderCredentialsStep(
                 }
             }
         }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(
                 onClick = {
                     if (models.isEmpty()) discoverModels() else showModels = true
@@ -3194,7 +3197,6 @@ private fun ProviderCredentialsStep(
                 Spacer(Modifier.width(8.dp))
                 Text(if (models.isEmpty()) stringResource(R.string.provider_find_models) else stringResource(R.string.provider_available_models_count, models.size))
             }
-        }
         if (status != null) {
             Text(
                 status.orEmpty(),
@@ -3243,6 +3245,8 @@ private fun ProviderCredentialsStep(
                 Text(stringResource(if (isValidating) R.string.provider_checking else R.string.provider_continue))
             }
         OnboardingSecondaryActions(onChangeAgent = onChangeAgent, onSkip = onSkip)
+                }
+            }
     }
 }
 
@@ -3401,178 +3405,195 @@ private fun ProjectsScreen(
             )
         },
     ) { padding ->
-        Column(
+        LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Hero section
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-                Text(stringResource(R.string.projects_hero_title), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.projects_hero_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.projects_hero_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.projects_hero_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             // Quick action buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(
-                    onClick = { showCreate = true },
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.projects_new_project),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                    )
-                }
-                OutlinedButton(
-                    onClick = { pickFolderLauncher.launch(null) },
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Folder,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.projects_bring_existing),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-
             item {
-                Spacer(Modifier.height(8.dp))
-            }
-
-            item {
-                // Import panel (collapsed/expanded)
-                val isImportExpanded = importExpanded || state.projectImporting || state.gitCloneRunning
-                Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { importExpanded = !importExpanded }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(
+                        onClick = { showCreate = true },
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.projects_bring_existing), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                stringResource(if (isImportExpanded) R.string.projects_import_expanded else R.string.projects_import_sources),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                         Icon(
-                            imageVector = if (isImportExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isImportExpanded) stringResource(R.string.ws_collapse) else stringResource(R.string.ws_expand),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.projects_new_project),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                        )
                     }
-                    AnimatedVisibility(visible = isImportExpanded) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ImportSourceButton(
-                                    icon = Icons.Default.Download,
-                                    title = stringResource(if (state.projectImporting) R.string.projects_importing else R.string.projects_zip_file),
-                                    enabled = !state.projectImporting && !state.gitCloneRunning,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { importZipLauncher.launch("*/*") },
-                                    loading = state.projectImporting,
-                                )
-                                ImportSourceButton(
-                                    icon = Icons.Default.Code,
-                                    title = stringResource(if (state.gitCloneRunning) R.string.projects_cloning else R.string.projects_git_url),
-                                    enabled = !state.projectImporting && !state.gitCloneRunning,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { showGitDialog = true },
-                                    loading = state.gitCloneRunning,
-                                )
-                            }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().clickable(enabled = !state.gitCloneRunning) {
-                                    showGitHubDialog = true
-                                    if (state.githubAuthStatus == GitHubAuthStatus.CONNECTED && state.githubRepositories.isEmpty()) onRefreshGitHub()
-                                },
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Code, null, tint = PocketSecondary, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            state.githubLogin?.let { stringResource(R.string.projects_github_account, it) } ?: stringResource(R.string.projects_connect_github),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            stringResource(if (state.githubLogin != null) R.string.projects_browse_repositories else R.string.projects_sign_in_repositories),
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            (state.projectImportMessage ?: state.gitCloneMessage)?.let { message ->
-                                Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
+                    OutlinedButton(
+                        onClick = { pickFolderLauncher.launch(null) },
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Folder,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.projects_bring_existing),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
 
+            // Import panel (collapsed/expanded)
             item {
-                Spacer(Modifier.height(8.dp))
+                val isImportExpanded = importExpanded || state.projectImporting || state.gitCloneRunning
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { importExpanded = !importExpanded }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.projects_bring_existing),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    stringResource(if (isImportExpanded) R.string.projects_import_expanded else R.string.projects_import_sources),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = if (isImportExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isImportExpanded) stringResource(R.string.ws_collapse) else stringResource(R.string.ws_expand),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        AnimatedVisibility(visible = isImportExpanded) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    ImportSourceButton(
+                                        icon = Icons.Default.Download,
+                                        title = stringResource(if (state.projectImporting) R.string.projects_importing else R.string.projects_zip_file),
+                                        enabled = !state.projectImporting && !state.gitCloneRunning,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { importZipLauncher.launch("*/*") },
+                                        loading = state.projectImporting,
+                                    )
+                                    ImportSourceButton(
+                                        icon = Icons.Default.Code,
+                                        title = stringResource(if (state.gitCloneRunning) R.string.projects_cloning else R.string.projects_git_url),
+                                        enabled = !state.projectImporting && !state.gitCloneRunning,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { showGitDialog = true },
+                                        loading = state.gitCloneRunning,
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !state.gitCloneRunning) {
+                                        showGitHubDialog = true
+                                        if (state.githubAuthStatus == GitHubAuthStatus.CONNECTED && state.githubRepositories.isEmpty()) onRefreshGitHub()
+                                    },
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                ) {
+                                    Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Code, null, tint = PocketSecondary, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                state.githubLogin?.let { stringResource(R.string.projects_github_account, it) } ?: stringResource(R.string.projects_connect_github),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                            Text(
+                                                stringResource(if (state.githubLogin != null) R.string.projects_browse_repositories else R.string.projects_sign_in_repositories),
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                (state.projectImportMessage ?: state.gitCloneMessage)?.let { message ->
+                                    Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Projects header
             item {
                 Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.projects_your_projects), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Spacer()
-                Text(
-                    "${projects.size} project${if (projects.size != 1) "s" else ""}",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.projects_your_projects),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "${projects.size} project${if (projects.size != 1) "s" else ""}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             if (projects.isEmpty()) {
-                Surface(
+                item {
+                    Surface(
                         modifier = Modifier.fillMaxWidth().height(300.dp),
                         shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -3616,28 +3637,30 @@ private fun ProjectsScreen(
                     }
                 }
             } else {
-                // Grid of project cards (2 columns)
-                val gridColumns = GridCells.Fixed(2)
-                LazyVerticalGrid(
-                    columns = gridColumns,
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(
-                        items = projects,
-                        key = { it.id },
-                    ) { project ->
-                        ProjectCard(
-                            project = project,
-                            taskRunning = state.isRunning && state.activeProject?.id == project.id,
-                            terminalRunning = state.projectTerminalRunning && state.activeProject?.id == project.id,
-                            buildRunning = state.androidBuildRunning && state.activeProject?.id == project.id,
-                            onOpen = { onOpen(project) },
-                            onRename = { onRenameProject(project.id, it) },
-                            onDelete = { onDeleteProject(project.id) },
-                            onOpenAnimeStudio = { onOpenAnimeStudio(project.rootPath) },
-                        )
+                // Two-column grid built from rows so the whole screen stays in one LazyColumn
+                items(
+                    items = projects.chunked(2),
+                    key = { row -> row.joinToString("|") { it.id } },
+                ) { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        row.forEach { project ->
+                            Box(Modifier.weight(1f)) {
+                                ProjectCard(
+                                    project = project,
+                                    taskRunning = state.isRunning && state.activeProject?.id == project.id,
+                                    terminalRunning = state.projectTerminalRunning && state.activeProject?.id == project.id,
+                                    buildRunning = state.androidBuildRunning && state.activeProject?.id == project.id,
+                                    onOpen = { onOpen(project) },
+                                    onRename = { onRenameProject(project.id, it) },
+                                    onDelete = { onDeleteProject(project.id) },
+                                    onOpenAnimeStudio = { onOpenAnimeStudio(project.rootPath) },
+                                )
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
