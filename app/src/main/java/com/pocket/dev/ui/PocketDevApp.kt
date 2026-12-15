@@ -66,7 +66,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.horizontalScroll
 import androidx.compose.foundation.lazy.GridCells
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -2396,7 +2396,7 @@ private fun RootScreenHost(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Spacer()
+                                Spacer(Modifier)
                                 IconButton(
                                     modifier = Modifier,
                                     onClick = { /* open agent selection */ },
@@ -3242,7 +3242,6 @@ private fun ProviderCredentialsStep(
                 }
                 Text(stringResource(if (isValidating) R.string.provider_checking else R.string.provider_continue))
             }
-        }
         OnboardingSecondaryActions(onChangeAgent = onChangeAgent, onSkip = onSkip)
     }
 }
@@ -3407,7 +3406,7 @@ private fun ProjectsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Hero section
-            Column {
+            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 Text(stringResource(R.string.projects_hero_title), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.projects_hero_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -3457,11 +3456,14 @@ private fun ProjectsScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            item {
+                Spacer(Modifier.height(8.dp))
+            }
 
-            // Import panel (collapsed/expanded)
-            val isImportExpanded = importExpanded || state.projectImporting || state.gitCloneRunning
-            Surface(
+            item {
+                // Import panel (collapsed/expanded)
+                val isImportExpanded = importExpanded || state.projectImporting || state.gitCloneRunning
+                Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -3550,10 +3552,13 @@ private fun ProjectsScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            item {
+                Spacer(Modifier.height(8.dp))
+            }
 
             // Projects header
-            Row(
+            item {
+                Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
