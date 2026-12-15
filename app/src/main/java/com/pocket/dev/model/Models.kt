@@ -88,7 +88,7 @@ enum class AgentKind(
 }
 
 fun providerProtocolForAgent(profile: ProviderProfile, agent: AgentKind): ProviderProtocol =
-    profile.kind.protocol
+    profile.resolvedProtocol
 
 /**
  * Provider choices shown for the selected coding agent. OpenCode Zen is no longer offered: its
@@ -110,15 +110,58 @@ data class ProviderProfile(
     /** Whether OpenRouter may use providers outside [openRouterProviderOrder]. */
     val openRouterAllowFallbacks: Boolean = true,
     val customHeaders: String = "",
+    /**
+     * Stable identity for this saved provider (Task 8). Vault keys are stored under this id.
+     * Kept at the end so positional construction in older code/tests stays valid.
+     */
+    val id: String = "provider-${kind.name.lowercase()}",
+    /** Display name; blank falls back to [kind] title (legacy profiles have no stored name). */
+    val name: String = "",
+    /** User-chosen protocol for mutable kinds (mainly CUSTOM). Null = inherit [kind] protocol. */
+    val protocol: ProviderProtocol? = null,
 ) {
     /** Effective base URL: fixed kinds always resolve to their constant, ignoring stored drift. */
     val resolvedBaseUrl: String get() = if (kind.fixedBaseUrl) kind.defaultBaseUrl else baseUrl
+
+    /** Effective protocol: fixed kinds always use the enum protocol; otherwise the chosen one wins. */
+    val resolvedProtocol: ProviderProtocol
+        get() = if (kind.fixedProtocol) kind.protocol else (protocol ?: kind.protocol)
 
     val openRouterProviders: List<String>
         get() = openRouterProviderOrder.split(',')
             .map(String::trim)
             .filter(String::isNotBlank)
             .distinct()
+}
+
+/** Serializes this profile for `provider_profiles` storage. Secrets never live here — see ApiKeyVault. */
+fun ProviderProfile.toJson(): org.json.JSONObject = org.json.JSONObject().apply {
+    put("id", id)
+    put("kind", kind.name)
+    put("name", name)
+    put("baseUrl", resolvedBaseUrl)
+    put("model", model)
+    put("customHeaders", customHeaders)
+    // Only persist a protocol override when it matters (mutable kinds), to keep JSON readable.
+    if (!kind.fixedProtocol) protocol?.let { put("protocol", it.name) }
+    put("openRouterProviderOrder", openRouterProviderOrder)
+    put("openRouterAllowFallbacks", openRouterAllowFallbacks)
+}
+
+fun providerProfileFromJson(obj: org.json.JSONObject): ProviderProfile? {
+    val kind = runCatching { ProviderKind.valueOf(obj.optString("kind")) }.getOrNull() ?: return null
+    val storedProtocol = runCatching { ProviderProtocol.valueOf(obj.optString("protocol")) }.getOrNull()
+    return ProviderProfile(
+        id = obj.optString("id").ifBlank { "provider-${kind.name.lowercase()}" },
+        kind = kind,
+        name = obj.optString("name"),
+        baseUrl = obj.optString("baseUrl", kind.defaultBaseUrl).ifBlank { kind.defaultBaseUrl },
+        model = obj.optString("model", kind.defaultModel).ifBlank { kind.defaultModel },
+        customHeaders = obj.optString("customHeaders"),
+        protocol = if (kind.fixedProtocol) null else storedProtocol ?: kind.protocol,
+        openRouterProviderOrder = obj.optString("openRouterProviderOrder"),
+        openRouterAllowFallbacks = obj.optBoolean("openRouterAllowFallbacks", true),
+    )
 }
 
 /** Parses the same newline-delimited HTTP header format that Claude Code accepts. */

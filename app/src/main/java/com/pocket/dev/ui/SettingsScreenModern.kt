@@ -149,12 +149,21 @@ fun SettingsScreen(
     onBackupOpened: () -> Unit = {},
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
+    // Task 8: unlimited provider profiles (optional so previews/tests stay source-compatible)
+    onAddProviderProfile: (ProviderProfile) -> Unit = {},
+    onUpdateProviderProfile: (ProviderProfile) -> Unit = {},
+    onRemoveProviderProfile: (String) -> Unit = {},
+    onReorderProviderProfiles: (Int, Int) -> Unit = { _, _ -> },
+    onSetActiveProviderProfile: (String) -> Unit = {},
+    onSaveProviderWithKeyForProfile: (ProviderProfile, String) -> Unit = { profile, secret -> onSaveProvider(profile, secret) },
+    onDuplicateProviderProfile: (ProviderProfile) -> Unit = {},
 ) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     var terminalCleared by remember { mutableStateOf(false) }
     var showReliabilityHelp by rememberSaveable { mutableStateOf(false) }
     var stackPendingRemoval by remember { mutableStateOf<DevStack?>(null) }
+    var showProviderProfiles by rememberSaveable { mutableStateOf(false) }
 
     stackPendingRemoval?.let { stack ->
         AlertDialog(
@@ -177,6 +186,23 @@ fun SettingsScreen(
 
     fun toggle(section: SettingsSection) {
         expanded = if (expanded == section) null else section
+    }
+
+    if (showProviderProfiles) {
+        ProviderProfilesScreen(
+            profiles = state.providerProfiles,
+            activeProfileId = state.activeProviderProfileId,
+            agentKind = state.agentKind,
+            onBack = { showProviderProfiles = false },
+            onAddProfile = onAddProviderProfile,
+            onUpdateProfile = onUpdateProviderProfile,
+            onRemoveProfile = onRemoveProviderProfile,
+            onReorder = onReorderProviderProfiles,
+            onSetActive = onSetActiveProviderProfile,
+            onSaveWithKey = onSaveProviderWithKeyForProfile,
+            onDuplicate = onDuplicateProviderProfile,
+        )
+        return
     }
 
     Scaffold(
@@ -239,6 +265,16 @@ fun SettingsScreen(
                     icon = Icons.Default.Link,
                     expanded = false,
                     onClick = onOpenMcpServers,
+                    opensScreen = true,
+                ) {}
+            }
+            item {
+                SettingsAccordion(
+                    title = stringResource(R.string.provider_profiles_title),
+                    subtitle = stringResource(R.string.provider_profiles_settings_summary, state.providerProfiles.size),
+                    icon = Icons.Default.Key,
+                    expanded = false,
+                    onClick = { showProviderProfiles = true },
                     opensScreen = true,
                 ) {}
             }

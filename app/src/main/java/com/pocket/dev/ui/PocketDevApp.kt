@@ -2276,6 +2276,21 @@ private fun RootScreenHost(
                         onSaveProvider = { profile, key ->
                             viewModel.updateProvider(profile, key)
                         },
+                        onAddProviderProfile = viewModel::addProviderProfile,
+                        onUpdateProviderProfile = viewModel::updateProviderProfile,
+                        onRemoveProviderProfile = viewModel::removeProviderProfile,
+                        onReorderProviderProfiles = viewModel::reorderProviderProfiles,
+                        onSetActiveProviderProfile = viewModel::setActiveProviderProfile,
+                        onSaveProviderWithKeyForProfile = { profile, key ->
+                            viewModel.updateProvider(profile, key)
+                        },
+                        onDuplicateProviderProfile = { profile ->
+                            val copy = profile.copy(
+                                id = "provider-${java.util.UUID.randomUUID()}",
+                                name = (profile.name.ifBlank { profile.kind.title } + " copy"),
+                            )
+                            viewModel.addProviderProfile(copy)
+                        },
                         onDiscoverModels = viewModel::discoverModels,
                         onValidateProvider = viewModel::validateProvider,
                         onPing = viewModel::pingApi,
@@ -2306,6 +2321,21 @@ private fun RootScreenHost(
                         onBackupOpened = viewModel::markBackupFeatureSeen,
                         onSaveProvider = { profile, key ->
                             viewModel.updateProvider(profile, key)
+                        },
+                        onAddProviderProfile = viewModel::addProviderProfile,
+                        onUpdateProviderProfile = viewModel::updateProviderProfile,
+                        onRemoveProviderProfile = viewModel::removeProviderProfile,
+                        onReorderProviderProfiles = viewModel::reorderProviderProfiles,
+                        onSetActiveProviderProfile = viewModel::setActiveProviderProfile,
+                        onSaveProviderWithKeyForProfile = { profile, key ->
+                            viewModel.updateProvider(profile, key)
+                        },
+                        onDuplicateProviderProfile = { profile ->
+                            val copy = profile.copy(
+                                id = "provider-${java.util.UUID.randomUUID()}",
+                                name = (profile.name.ifBlank { profile.kind.title } + " copy"),
+                            )
+                            viewModel.addProviderProfile(copy)
                         },
                         onDiscoverModels = viewModel::discoverModels,
                         onValidateProvider = viewModel::validateProvider,

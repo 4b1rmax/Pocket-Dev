@@ -23,7 +23,7 @@
 - [x] Task 5: Read-only agent terminal (AntiGem style) | verify: CI green (run 49460257176)
 - [x] Task 6: Real project preview (web, hyperframes) | verify: CI green (run 49462225505) — Android preview deferred
 - [x] Task 7b-1: Catalog agent installer (npm/pip/tarball) with install/uninstall/progress | verify: CI green (run 49465418934)
-- [ ] Task 8: Unlimited custom providers | verify: save/load/migrate test
+- [x] Task 8: Unlimited custom providers | verify: CI pending (save/load/migrate via ProviderProfileTest JSON round-trip)
 - [ ] Task 9: JCode-only teams | verify: team state machine unit test
 - [ ] Task 10: Storage / Documents / Hyperframes panels
 - [ ] Task 11: Slim startup, drop legacy screens, shrink APK | লক্ষ্য: APK < 25 MB

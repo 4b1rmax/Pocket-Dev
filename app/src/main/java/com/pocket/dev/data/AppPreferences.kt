@@ -8,7 +8,10 @@ import com.pocket.dev.model.Project
 import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.ProviderProfile
+import com.pocket.dev.model.ProviderProtocol
 import com.pocket.dev.model.projectSlug
+import com.pocket.dev.model.providerProfileFromJson
+import com.pocket.dev.model.toJson
 import com.pocket.dev.model.providersForAgent
 import org.json.JSONArray
 import org.json.JSONObject
@@ -311,6 +314,92 @@ class AppPreferences(private val context: Context) {
     }
 
     private fun providerPrefix(agent: AgentKind): String = "provider_${agent.stableId.replace('-', '_')}_"
+
+    // ---- Task 8: unlimited provider profiles (ordered = failover order) ----
+
+    private fun providerProfilesKey(agent: AgentKind): String =
+        "provider_profiles_${agent.stableId.replace('-', '_')}"
+
+    fun saveProviderProfiles(agent: AgentKind, profiles: List<ProviderProfile>) {
+        val arr = JSONArray()
+        profiles.forEach { arr.put(it.toJson()) }
+        preferences.edit().putString(providerProfilesKey(agent), arr.toString()).apply()
+        saveActiveProviderProfileId(agent, profiles.firstOrNull()?.id)
+    }
+
+    fun saveActiveProviderProfileId(agent: AgentKind, profileId: String?) {
+        val key = activeProviderProfileKey(agent)
+        if (profileId.isNullOrBlank()) {
+            preferences.edit().remove(key).apply()
+        } else {
+            preferences.edit().putString(key, profileId).apply()
+        }
+    }
+
+    fun loadActiveProviderProfileId(agent: AgentKind): String? =
+        preferences.getString(activeProviderProfileKey(agent), null)
+
+    private fun activeProviderProfileKey(agent: AgentKind): String =
+        "active_provider_profile_${agent.stableId.replace('-', '_')}"
+
+    /**
+     * Stored profiles in saved order, annotated with `hasSecret` from the vault.
+     * First call after an update migrates the legacy single provider (if it has a
+     * saved secret) into this array — secrets move from `kind.name` to the
+     * profile id; the old vault pool is left in place as a safe fallback copy.
+     */
+    fun loadProviderProfiles(agent: AgentKind, vault: ApiKeyVault): List<ProviderProfile> {
+        val key = providerProfilesKey(agent)
+        val raw = preferences.getString(key, null)
+        val parsed = if (raw != null) {
+            runCatching {
+                val arr = JSONArray(raw)
+                (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::providerProfileFromJson) }
+            }.getOrDefault(emptyList())
+        } else {
+            migrateLegacyProvider(agent, vault)
+        }
+        return parsed.map { profile ->
+            profile.copy(
+                hasSecret = vault.list(profile.id).isNotEmpty() ||
+                    vault.list(profile.kind.name).isNotEmpty(),
+            )
+        }
+    }
+
+    /**
+     * Builds the first `provider_profiles` entry from the legacy single-provider prefs.
+     * Returns empty when the user never saved a provider — onboarding supplies the first one.
+     */
+    private fun migrateLegacyProvider(agent: AgentKind, vault: ApiKeyVault): List<ProviderProfile> {
+        val legacy = loadProvider(vault, agent)
+        if (!legacy.hasSecret) return emptyList()
+        // Carry the legacy per-kind API keys over to the stable profile id.
+        // Skipped for CUSTOM: that per-kind pool was removed in an earlier cleanup.
+        if (legacy.kind != ProviderKind.CUSTOM && vault.list(legacy.id).isEmpty()) {
+            val legacyCredentials = vault.credentials(legacy.kind.name)
+            legacyCredentials.forEach { credential ->
+                runCatching { vault.add(legacy.id, credential.name, credential.secret) }
+            }
+            val activeLegacy = legacyCredentials.firstOrNull { it.isActive }
+            val migratedActive = vault.list(legacy.id).firstOrNull { it.name == activeLegacy?.name }
+            if (migratedActive != null) vault.activate(legacy.id, migratedActive.id)
+        }
+        val migrated = legacy.copy(
+            name = legacy.kind.title,
+            protocol = if (agent == AgentKind.CLAUDE_CODE && legacy.kind == ProviderKind.CUSTOM) {
+                ProviderProtocol.ANTHROPIC_GATEWAY
+            } else {
+                legacy.kind.protocol
+            },
+        )
+        saveProviderProfiles(agent, listOf(migrated))
+        return listOf(migrated)
+    }
+
+    /** Imports a full provider pool (old vault keyspace `kind.name` is preserved by caller when needed). */
+    fun hasProviderProfiles(agent: AgentKind): Boolean =
+        preferences.getString(providerProfilesKey(agent), null) != null
 
     fun saveProjects(projects: List<Project>) {
         val arr = JSONArray()

@@ -29,6 +29,9 @@
     <string name="action_clear">Clear</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_test">Test</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">Settings</string>
@@ -77,6 +80,21 @@
     <string name="provider_label">Provider</string>
     <string name="provider_base_url">Base URL</string>
     <string name="provider_model_id">Model ID</string>
+    <string name="provider_profiles_title">Providers</string>
+    <string name="provider_profiles_subtitle">Saved providers, in failover order. The active provider is used first; move providers up or down to change the order.</string>
+    <string name="provider_profiles_settings_summary">%1$d saved · failover order</string>
+    <string name="provider_profiles_presets">Preset quick-add</string>
+    <string name="provider_profiles_empty_title">No providers yet</string>
+    <string name="provider_profiles_empty_desc">Add a provider below, or use a preset to fill the form. API keys stay encrypted on this device.</string>
+    <string name="provider_add_provider">Add provider</string>
+    <string name="provider_edit_title">Edit provider</string>
+    <string name="provider_name_label">Name</string>
+    <string name="provider_kind_label">Provider type</string>
+    <string name="provider_protocol_label">Protocol</string>
+    <string name="provider_active">Active</string>
+    <string name="provider_key_keep_hint">Leave empty to keep the saved key.</string>
+    <string name="provider_delete_title">Delete %1$s?</string>
+    <string name="provider_delete_desc">This removes the provider and its saved API keys from this device.</string>
     <string name="provider_api_keys">API keys</string>
     <string name="provider_add_key">Add key</string>
     <string name="provider_key_name">Key name</string>

@@ -207,6 +207,14 @@ internal fun formatAntigravityModelTier(id: String): String {
 fun AgentScreen(
     state: AppUiState,
     onSaveProvider: (ProviderProfile, String) -> Unit,
+    // Task 8: multi-provider management (optional defaults keep previews/tests compatible)
+    onAddProviderProfile: (ProviderProfile) -> Unit = {},
+    onUpdateProviderProfile: (ProviderProfile) -> Unit = {},
+    onRemoveProviderProfile: (String) -> Unit = {},
+    onReorderProviderProfiles: (Int, Int) -> Unit = { _, _ -> },
+    onSetActiveProviderProfile: (String) -> Unit = {},
+    onSaveProviderWithKeyForProfile: (ProviderProfile, String) -> Unit = { profile, secret -> onSaveProvider(profile, secret) },
+    onDuplicateProviderProfile: (ProviderProfile) -> Unit = {},
     onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult,
     onValidateProvider: suspend (ProviderProfile, String, List<DiscoveredModel>) -> ConnectionValidation,
     onPing: () -> Unit,
@@ -270,6 +278,24 @@ fun AgentScreen(
     var antigravitySearch by rememberSaveable { mutableStateOf("") }
     var antigravityCode by rememberSaveable { mutableStateOf("") }
     var viewedAgent by rememberSaveable { mutableStateOf(state.agentKind) }
+    var showProviderProfiles by rememberSaveable { mutableStateOf(false) }
+
+    if (showProviderProfiles) {
+        ProviderProfilesScreen(
+            profiles = state.providerProfiles,
+            activeProfileId = state.activeProviderProfileId,
+            agentKind = state.agentKind,
+            onBack = { showProviderProfiles = false },
+            onAddProfile = onAddProviderProfile,
+            onUpdateProfile = onUpdateProviderProfile,
+            onRemoveProfile = onRemoveProviderProfile,
+            onReorder = onReorderProviderProfiles,
+            onSetActive = onSetActiveProviderProfile,
+            onSaveWithKey = onSaveProviderWithKeyForProfile,
+            onDuplicate = onDuplicateProviderProfile,
+        )
+        return
+    }
 
     val catalogAgents = remember(context) { AgentCatalog.load(context) }
     val orderedAgents = remember(state.primaryAgentKind, catalogAgents) {
@@ -1058,6 +1084,7 @@ fun AgentScreen(
                 } else {
                     AgentProviderCard(
                         onTest = onPing,
+                        onOpenProviderProfiles = { showProviderProfiles = true },
                         state = state,
                         selectedKind = selectedKind,
                         baseUrl = baseUrl,
@@ -1619,6 +1646,7 @@ internal fun CustomProviderHeadersField(value: String, onValueChange: (String) -
 @Composable
 private fun AgentProviderCard(
     onTest: () -> Unit = {},
+    onOpenProviderProfiles: () -> Unit = {},
     state: AppUiState,
     selectedKind: ProviderKind,
     baseUrl: String,
@@ -1674,7 +1702,17 @@ private fun AgentProviderCard(
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
         ) {
-            Text(stringResource(R.string.agent_provider_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.agent_provider_title),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onOpenProviderProfiles) {
+                    Text(stringResource(R.string.provider_profiles_title), fontSize = 12.sp)
+                }
+            }
             Spacer(Modifier.height(12.dp))
 
             PremiumSummaryRow(

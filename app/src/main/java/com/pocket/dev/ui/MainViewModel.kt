@@ -300,6 +300,10 @@ data class AppUiState(
     val onboardingComplete: Boolean = false,
     val backgroundSetupComplete: Boolean = false,
     val provider: ProviderProfile = ProviderProfile(ProviderKind.ANTHROPIC),
+    /** Ordered saved providers for the active agent; first entry is the failover primary. */
+    val providerProfiles: List<ProviderProfile> = emptyList(),
+    /** Selected failover profile id; null = first entry in [providerProfiles]. */
+    val activeProviderProfileId: String? = null,
     val activeApiKeyName: String? = null,
     val themeMode: com.pocket.dev.ui.theme.AppThemeMode = com.pocket.dev.ui.theme.AppThemeMode.DARK,
     val apiPingStatus: ApiPingStatus = ApiPingStatus.IDLE,
@@ -435,7 +439,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val vault = ApiKeyVault(application)
     private val preferences = AppPreferences(application)
-    private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> vault.get(profile.kind.name) }
+
+    /** Resolves a profile's active secret: profile-id pool first, legacy per-kind pool as fallback. */
+    private fun vaultKeyForProfile(profile: ProviderProfile): String =
+        vault.get(profile.id) ?: vault.get(profile.kind.name).orEmpty()
+
+    private fun vaultKeysForProfile(profile: ProviderProfile): List<ApiKeyInfo> {
+        val byProfile = vault.list(profile.id)
+        return byProfile.ifEmpty { vault.list(profile.kind.name) }
+    }
+
+    private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> vaultKeyForProfile(profile) }
     private val installer = RuntimeInstaller(application)
     private val agentInstaller = AgentInstaller(application, installer)
     private val catalogAgents: List<AgentDefinition> by lazy { AgentCatalog.load(application) }
@@ -506,6 +520,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.antigravityAccountEmail = email.orEmpty()
         if (!signedIn) preferences.clearAgentConversations(AgentKind.ANTIGRAVITY)
     }
+    private val initialProviderProfiles = preferences.loadProviderProfiles(initialAgentKind, vault)
+    private val initialActiveProviderProfileId =
+        preferences.loadActiveProviderProfileId(initialAgentKind)
+            ?.takeIf { id -> initialProviderProfiles.any { it.id == id } }
+            ?: initialProviderProfiles.firstOrNull()?.id
+    private val initialProvider =
+        initialProviderProfiles.firstOrNull { it.id == initialActiveProviderProfileId }
+            ?: preferences.loadProvider(vault, initialAgentKind)
+
     private val _state = MutableStateFlow(
         AppUiState(
             startupMessage = str(R.string.vm_checking_device),
@@ -513,8 +536,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             backgroundSetupComplete = preferences.backgroundSetupComplete,
             agentKind = initialAgentKind,
             primaryAgentKind = initialPrimaryAgentKind,
-            provider = preferences.loadProvider(vault, initialAgentKind),
-            activeApiKeyName = vault.list(preferences.loadProvider(vault, initialAgentKind).kind.name)
+            provider = initialProvider,
+            providerProfiles = initialProviderProfiles,
+            activeProviderProfileId = initialActiveProviderProfileId,
+            activeApiKeyName = vault.list(initialProvider.id)
+                .ifEmpty { vault.list(initialProvider.kind.name) }
                 .firstOrNull(ApiKeyInfo::isActive)?.name,
             antigravityAuth = AntigravityAuthState(
                 status = if (preferences.antigravitySignedIn) AntigravityAuthStatus.SIGNED_IN else AntigravityAuthStatus.SIGNED_OUT,
@@ -2096,10 +2122,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getSavedApiKeys(kind: ProviderKind): List<ApiKeyInfo> = vault.list(kind.name)
 
+    /** Profile-id based key access (Task 8). Falls back to the legacy per-kind pool. */
+    fun getSavedApiKeyForProfile(profile: ProviderProfile): String = vaultKeyForProfile(profile)
+
+    fun getSavedApiKeysForProfile(profile: ProviderProfile): List<ApiKeyInfo> =
+        vaultKeysForProfile(profile)
+
     fun addApiKey(kind: ProviderKind, name: String, secret: String): List<ApiKeyInfo> {
         vault.add(kind.name, name, secret)
         val keys = vault.list(kind.name)
         refreshActiveApiKey(kind)
+        return keys
+    }
+
+    fun addApiKeyForProfile(profile: ProviderProfile, name: String, secret: String): List<ApiKeyInfo> {
+        vault.add(profile.id, name, secret)
+        val keys = vault.list(profile.id)
+        refreshActiveApiKey(profile.kind, profile.id)
         return keys
     }
 
@@ -2109,22 +2148,138 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return vault.list(kind.name)
     }
 
+    fun activateApiKeyForProfile(profile: ProviderProfile, keyId: String): List<ApiKeyInfo> {
+        vault.activate(profile.id, keyId)
+        refreshActiveApiKey(profile.kind, profile.id)
+        return vault.list(profile.id)
+    }
+
     fun removeApiKey(kind: ProviderKind, keyId: String): List<ApiKeyInfo> {
         vault.remove(kind.name, keyId)
         refreshActiveApiKey(kind)
         return vault.list(kind.name)
     }
 
-    private fun refreshActiveApiKey(kind: ProviderKind) {
-        if (_state.value.provider.kind != kind) return
-        val keys = vault.list(kind.name)
+    fun removeApiKeyForProfile(profile: ProviderProfile, keyId: String): List<ApiKeyInfo> {
+        vault.remove(profile.id, keyId)
+        refreshActiveApiKey(profile.kind, profile.id)
+        return vault.list(profile.id)
+    }
+
+    private fun refreshActiveApiKey(kind: ProviderKind, profileId: String? = null) {
+        val active = _state.value.provider
+        val matches = if (profileId != null) active.id == profileId else active.kind == kind
+        if (!matches) return
+        val keys = vaultKeysForProfile(active)
         _state.update { current ->
             current.copy(
                 activeApiKeyName = keys.firstOrNull(ApiKeyInfo::isActive)?.name,
                 provider = current.provider.copy(hasSecret = keys.isNotEmpty()),
+                providerProfiles = current.providerProfiles.map { profile ->
+                    if (profile.id == current.provider.id) {
+                        profile.copy(hasSecret = keys.isNotEmpty())
+                    } else {
+                        profile
+                    }
+                },
             )
         }
     }
+
+    // ---- Task 8: unlimited provider profiles ----
+
+    /** Active failover profile: selected id, else first in list, else the legacy single provider. */
+    fun activeProviderProfile(): ProviderProfile {
+        val current = _state.value
+        return current.providerProfiles.firstOrNull { it.id == current.activeProviderProfileId }
+            ?: current.providerProfiles.firstOrNull()
+            ?: current.provider
+    }
+
+    fun addProviderProfile(profile: ProviderProfile) {
+        val current = _state.value
+        if (current.providerProfiles.any { it.id == profile.id }) return
+        val updated = current.providerProfiles + profile
+        preferences.saveProviderProfiles(current.agentKind, updated)
+        preferences.saveActiveProviderProfileId(current.agentKind, profile.id)
+        _state.update {
+            it.copy(
+                providerProfiles = updated,
+                activeProviderProfileId = profile.id,
+                provider = profile,
+                activeApiKeyName = vaultKeysForProfile(profile).firstOrNull(ApiKeyInfo::isActive)?.name,
+            )
+        }
+    }
+
+    fun updateProviderProfile(profile: ProviderProfile) {
+        val current = _state.value
+        val updated = current.providerProfiles.map { if (it.id == profile.id) profile else it }
+        val resolved = if (updated.any { it.id == profile.id }) updated else current.providerProfiles + profile
+        preferences.saveProviderProfiles(current.agentKind, resolved)
+        _state.update { state ->
+            state.copy(
+                providerProfiles = resolved,
+                provider = if (state.provider.id == profile.id) profile else state.provider,
+            )
+        }
+    }
+
+    fun removeProviderProfile(profileId: String) {
+        val current = _state.value
+        val removed = current.providerProfiles.firstOrNull { it.id == profileId } ?: return
+        vault.remove(profileId)
+        // Only clear the legacy per-kind pool when no other saved profile shares the kind.
+        if (current.providerProfiles.none { it.kind == removed.kind && it.id != profileId }) {
+            vault.remove(removed.kind.name)
+        }
+        val updated = current.providerProfiles.filterNot { it.id == profileId }
+        preferences.saveProviderProfiles(current.agentKind, updated)
+        preferences.saveActiveProviderProfileId(current.agentKind, updated.firstOrNull()?.id)
+        _state.update { state ->
+            val wasActive = state.activeProviderProfileId == profileId || state.provider.id == profileId
+            state.copy(
+                providerProfiles = updated,
+                activeProviderProfileId = updated.firstOrNull()?.id,
+                provider = if (wasActive) {
+                    updated.firstOrNull() ?: state.provider.copy(hasSecret = false)
+                } else {
+                    state.provider
+                },
+                activeApiKeyName = if (wasActive) {
+                    updated.firstOrNull()?.let { vaultKeysForProfile(it).firstOrNull(ApiKeyInfo::isActive)?.name }
+                } else {
+                    state.activeApiKeyName
+                },
+            )
+        }
+    }
+
+    fun reorderProviderProfiles(fromIndex: Int, toIndex: Int) {
+        val current = _state.value
+        if (fromIndex !in current.providerProfiles.indices || toIndex !in current.providerProfiles.indices) return
+        val updated = current.providerProfiles.toMutableList().apply {
+            add(toIndex, removeAt(fromIndex))
+        }
+        preferences.saveProviderProfiles(current.agentKind, updated)
+        _state.update { it.copy(providerProfiles = updated) }
+    }
+
+    fun setActiveProviderProfile(profileId: String) {
+        val current = _state.value
+        val target = current.providerProfiles.firstOrNull { it.id == profileId } ?: return
+        preferences.saveActiveProviderProfileId(current.agentKind, profileId)
+        _state.update {
+            it.copy(
+                activeProviderProfileId = profileId,
+                provider = target,
+                activeApiKeyName = vaultKeysForProfile(target).firstOrNull(ApiKeyInfo::isActive)?.name,
+            )
+        }
+    }
+
+    fun getProviderProfile(profileId: String): ProviderProfile? =
+        _state.value.providerProfiles.firstOrNull { it.id == profileId }
 
     /** Keeps both agent bridges mapped to the same workspace root; the active one is used. */
     private fun configureBridgeRoots(projectId: String, rootPath: String) {
@@ -2439,14 +2594,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.agentKind == AgentKind.CLAUDE_CODE && profile.kind == ProviderKind.CUSTOM) {
             preferences.saveClaudeCustomHeaders(vault, profile)
         }
-        vault.put(profile.kind.name, secret)
+        // Task 8: secrets live under the profile id; the legacy per-kind pool is
+        // kept in sync so older flows (and key lists keyed by kind) still work.
+        if (secret.isNotBlank()) {
+            vault.add(profile.id, "Primary", secret)
+            vault.add(profile.kind.name, "Primary", secret)
+        }
         val saved = profile.copy(
-            hasSecret = secret.isNotBlank() || vault.contains(profile.kind.name),
+            hasSecret = secret.isNotBlank() ||
+                vault.list(profile.id).isNotEmpty() ||
+                vault.contains(profile.kind.name),
         )
         preferences.saveProvider(saved, _state.value.agentKind)
+        // Keep the ordered profile list in sync: upsert this profile and make it active.
+        val current = _state.value
+        val updatedProfiles = if (current.providerProfiles.any { it.id == saved.id }) {
+            current.providerProfiles.map { if (it.id == saved.id) saved else it }
+        } else {
+            current.providerProfiles + saved
+        }
+        preferences.saveProviderProfiles(current.agentKind, updatedProfiles)
+        preferences.saveActiveProviderProfileId(current.agentKind, saved.id)
         preferences.onboardingComplete = true
-        _state.update { it.copy(onboardingComplete = true, provider = saved, startupStage = StartupStage.READY) }
-        refreshActiveApiKey(profile.kind)
+        _state.update {
+            it.copy(
+                onboardingComplete = true,
+                provider = saved,
+                providerProfiles = updatedProfiles,
+                activeProviderProfileId = saved.id,
+                startupStage = StartupStage.READY,
+            )
+        }
+        refreshActiveApiKey(profile.kind, profile.id)
         autoPingApi()
     }
 
@@ -2500,12 +2679,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (selectingInitialAgent) preferences.primaryAgentKind = kind.stableId
         _state.update { current ->
             preferences.saveProvider(current.provider, current.agentKind)
-            val provider = preferences.loadProvider(vault, kind)
+            val profiles = preferences.loadProviderProfiles(kind, vault)
+            val activeId = preferences.loadActiveProviderProfileId(kind)
+                ?.takeIf { id -> profiles.any { it.id == id } }
+                ?: profiles.firstOrNull()?.id
+            val provider = profiles.firstOrNull { it.id == activeId }
+                ?: preferences.loadProvider(vault, kind)
             current.copy(
                 agentKind = kind,
                 primaryAgentKind = if (selectingInitialAgent) kind else current.primaryAgentKind,
                 provider = provider,
-                activeApiKeyName = vault.list(provider.kind.name).firstOrNull(ApiKeyInfo::isActive)?.name,
+                providerProfiles = profiles,
+                activeProviderProfileId = activeId,
+                activeApiKeyName = vaultKeysForProfile(provider).firstOrNull(ApiKeyInfo::isActive)?.name,
                 // Ping results belong to the previous agent; never leak them across.
                 apiPingStatus = ApiPingStatus.IDLE,
                 apiPingMessage = null,
@@ -3052,7 +3238,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun discoverModels(profile: ProviderProfile, secret: String): ModelDiscoveryResult {
-        val key = secret.ifBlank { vault.get(profile.kind.name).orEmpty() }
+        val key = secret.ifBlank { vaultKeyForProfile(profile) }
         val headers = com.pocket.dev.model.parseCustomProviderHeaders(profile.customHeaders)
             ?: return ModelDiscoveryResult.Failure(str(R.string.provider_custom_headers_invalid))
         return providerApi.discoverModels(
@@ -3065,7 +3251,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         secret: String,
         models: List<com.pocket.dev.network.DiscoveredModel>,
     ): ConnectionValidation {
-        val key = secret.ifBlank { vault.get(profile.kind.name).orEmpty() }
+        val key = secret.ifBlank { vaultKeyForProfile(profile) }
         val headers = com.pocket.dev.model.parseCustomProviderHeaders(profile.customHeaders)
             ?: return ConnectionValidation.Failure(str(R.string.provider_custom_headers_invalid))
         return providerApi.validate(
@@ -3105,7 +3291,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.apiPingStatus == ApiPingStatus.PINGING) return
         _state.update { it.copy(apiPingStatus = ApiPingStatus.PINGING, apiPingMessage = str(R.string.vm_ping_sending)) }
         viewModelScope.launch {
-            val key = vault.get(profile.kind.name).orEmpty()
+            val key = vaultKeyForProfile(profile)
             val result = providerApi.validate(
                 profile.resolvedBaseUrl,
                 profile.model,
