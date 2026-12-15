@@ -98,6 +98,8 @@ import androidx.compose.ui.unit.sp
 import androidx.annotation.StringRes
 import com.pocket.dev.R
 import com.pocket.dev.data.ApiKeyInfo
+import com.pocket.dev.model.AgentCatalog
+import com.pocket.dev.model.AgentDefinition
 import com.pocket.dev.model.AgentKind
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.ProviderProfile
@@ -266,8 +268,14 @@ fun AgentScreen(
     var antigravityCode by rememberSaveable { mutableStateOf("") }
     var viewedAgent by rememberSaveable { mutableStateOf(state.agentKind) }
 
-    val orderedAgents = remember(state.primaryAgentKind) {
-        listOf(state.primaryAgentKind) + AgentKind.entries.filterNot { it == state.primaryAgentKind }
+    val catalogAgents = remember(context) { AgentCatalog.load(context) }
+    val orderedAgents = remember(state.primaryAgentKind, catalogAgents) {
+        val supported = catalogAgents.mapNotNull { it.supportedKind }.distinct()
+            .ifEmpty { AgentKind.entries.toList() }
+        listOf(state.primaryAgentKind) + supported.filterNot { it == state.primaryAgentKind }
+    }
+    val upcomingAgents = remember(catalogAgents) {
+        catalogAgents.filter { it.supportedKind == null }
     }
     val viewedAgentInstalled = state.installedAgentVersions.containsKey(viewedAgent)
 
@@ -880,10 +888,9 @@ fun AgentScreen(
                                 val installedVersion = state.installedAgentVersions[agent]
                                 val isInstalled = installedVersion != null
                                 val updateAvailable = state.agentUpdates.containsKey(agent)
-                                val shortTitle = when (agent) {
-                                    AgentKind.ANTIGRAVITY -> "Antigravity"
-                                    AgentKind.CLAUDE_CODE -> "Claude Code"
-                                }
+                                val shortTitle = catalogAgents
+                                    .firstOrNull { it.supportedKind == agent }?.name
+                                    ?: agent.title.substringBefore(" (")
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
@@ -1011,6 +1018,12 @@ fun AgentScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (upcomingAgents.isNotEmpty()) {
+                item(key = "agent-catalog") {
+                    AgentCatalogSection(upcomingAgents)
                 }
             }
 
@@ -2177,6 +2190,85 @@ private fun AgentUpdateBlock(
                 }
         }
     }
+}
+
+@Composable
+private fun AgentCatalogSection(agents: List<AgentDefinition>) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column {
+                Text(
+                    stringResource(R.string.agent_catalog_title),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.agent_catalog_subtitle),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            agents.forEach { agent ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .background(agentMarkColor(agent), RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            agent.mark.take(2),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            agent.name,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            stringResource(R.string.agent_catalog_size_mb, agent.sizeMB),
+                            fontSize = 10.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    ) {
+                        Text(
+                            stringResource(R.string.agent_catalog_coming_soon),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun agentMarkColor(agent: AgentDefinition): Color = remember(agent.color) {
+    runCatching { Color(android.graphics.Color.parseColor(agent.color)) }
+        .getOrDefault(Color(0xFF8B5CF6))
 }
 
 private fun formatAgentBytes(bytes: Long): String = when {

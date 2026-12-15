@@ -382,4 +382,8 @@
     <string name="diagnostics_inactive_stopped">Inactive processes stopped</string>
     <string name="diagnostics_cache_busy">Wait for active work to finish before clearing output</string>
     <string name="diagnostics_cache_cleared">Disposable runtime output cleared</string>
+    <string name="agent_catalog_title">Agent catalog</string>
+    <string name="agent_catalog_subtitle">Nothing is built in. These agents have no installer in this build yet.</string>
+    <string name="agent_catalog_coming_soon">Coming soon</string>
+    <string name="agent_catalog_size_mb">~%1$d MB</string>
 </resources>
