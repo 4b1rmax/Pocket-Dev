@@ -186,7 +186,7 @@ class AgentInstaller(
                     entry.isFile -> {
                         target.parentFile?.mkdirs()
                         FileOutputStream(target).use { output -> tar.copyTo(output) }
-                        if (entry.isExecutable) target.setExecutable(true, false)
+                        if ((entry.mode and 0x40) != 0) target.setExecutable(true, false)
                     }
                     // Symlinks and device nodes from the archive are ignored on purpose.
                 }
@@ -219,7 +219,7 @@ class AgentInstaller(
         if (target.contains(guestInstallDir(definition))) link.delete()
     }
 
-    private fun probeVersion(definition: AgentDefinition): String {
+    private suspend fun probeVersion(definition: AgentDefinition): String {
         val output = runtime.verifyGuestForAgent(
             command = "${definition.binary} --version",
             failureMessage = str(R.string.ai_agent_install_verify_failed, definition.name),
