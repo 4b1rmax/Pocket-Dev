@@ -6187,6 +6187,26 @@ private fun PreviewTab(ready: Boolean, url: String?, entryFile: String?) {
     }
     val canOpenExternally = targetUrl?.startsWith("http") == true
 
+    // Auto-refresh: when the agent rewrites the preview entry file or its
+    // sibling web assets, reload without asking the user to tap Refresh.
+    val watchEntry = entryFile?.takeIf { it.isNotBlank() }
+    LaunchedEffect(watchEntry) {
+        val entryPath = watchEntry ?: return@LaunchedEffect
+        var lastSignature = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            previewWatchSignature(java.io.File(entryPath))
+        }
+        while (true) {
+            kotlinx.coroutines.delay(2_000)
+            val current = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                previewWatchSignature(java.io.File(entryPath))
+            }
+            if (current != lastSignature) {
+                lastSignature = current
+                reloadToken += 1
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
