@@ -83,6 +83,7 @@ fun ProviderProfilesScreen(
     onDuplicate: (ProviderProfile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    HandleSystemBack { onBack() }
     var showForm by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ProviderProfile?>(null) }
     var pendingDelete by remember { mutableStateOf<ProviderProfile?>(null) }

@@ -117,6 +117,7 @@ private enum class SettingsSection { APPEARANCE, LANGUAGE, TOOLS, RUNTIME, DIAGN
 @Composable
 fun SettingsScreen(
     state: AppUiState,
+    onBack: () -> Unit = {},
     onSaveProvider: (ProviderProfile, String) -> Unit,
     onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult,
     onValidateProvider: suspend (ProviderProfile, String, List<DiscoveredModel>) -> ConnectionValidation,
@@ -188,6 +189,10 @@ fun SettingsScreen(
         expanded = if (expanded == section) null else section
     }
 
+    // System back collapses the open section first; with nothing expanded the
+    // root host handler returns to Projects.
+    HandleSystemBack(enabled = expanded != null) { expanded = null }
+
     if (showProviderProfiles) {
         ProviderProfilesScreen(
             profiles = state.providerProfiles,
@@ -209,6 +214,7 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 8.dp),
+                navigationIcon = { ToolbarBackButton(onClick = onBack) },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(

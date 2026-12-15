@@ -206,6 +206,7 @@ internal fun formatAntigravityModelTier(id: String): String {
 @Composable
 fun AgentScreen(
     state: AppUiState,
+    onBack: () -> Unit = {},
     onSaveProvider: (ProviderProfile, String) -> Unit,
     // Task 8: multi-provider management (optional defaults keep previews/tests compatible)
     onAddProviderProfile: (ProviderProfile) -> Unit = {},
@@ -830,6 +831,7 @@ fun AgentScreen(
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 4.dp),
+                navigationIcon = { ToolbarBackButton(onClick = onBack) },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(

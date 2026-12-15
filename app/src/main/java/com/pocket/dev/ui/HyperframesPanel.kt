@@ -69,6 +69,7 @@ fun HyperframesPanelScreen(
     onBack: () -> Unit,
     onSelect: (HyperframesBlock) -> Unit,
 ) {
+    HandleSystemBack { onBack() }
     Scaffold(
         topBar = {
             TopAppBar(

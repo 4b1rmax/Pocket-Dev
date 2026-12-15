@@ -104,6 +104,10 @@ fun StoragePanelScreen(
     onClosePreview: () -> Unit,
     onSetAsProject: (StorageEntry) -> Unit,
 ) {
+    // System back closes an open preview first, then the panel itself.
+    HandleSystemBack {
+        if (preview != null) onClosePreview() else onBack()
+    }
     val pickTreeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri -> if (uri != null) onGrantTree(uri) }

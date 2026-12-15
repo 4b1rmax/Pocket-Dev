@@ -195,6 +195,7 @@ fun AnimeStudioScreen(
     onOpenFile: (File) -> Unit,
     onSendFeedback: (String) -> Unit,
 ) {
+    BackHandler { onBack() }
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()

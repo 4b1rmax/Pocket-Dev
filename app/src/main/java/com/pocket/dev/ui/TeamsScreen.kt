@@ -89,6 +89,7 @@ fun TeamsScreen(
     onSelectTeam: (String) -> Unit,
     onRefreshStatuses: () -> Unit,
 ) {
+    HandleSystemBack { onBack() }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable(activeTeamId) { mutableStateOf(activeTeamId) }
     var nowTick by remember { mutableStateOf(System.currentTimeMillis()) }

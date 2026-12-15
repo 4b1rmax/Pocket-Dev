@@ -1171,6 +1171,7 @@ private fun RootScreenHost(
                     )
                     RootScreen.AGENT -> AgentScreen(
                         state = state,
+                        onBack = { screen = RootScreen.PROJECTS },
                         onSaveProvider = { profile, key ->
                             viewModel.updateProvider(profile, key)
                         },
@@ -1213,6 +1214,7 @@ private fun RootScreenHost(
                     )
                     RootScreen.SETTINGS -> SettingsScreen(
                         state = state,
+                        onBack = { screen = RootScreen.PROJECTS },
                         onOpenSkills = onOpenSkills,
                         onOpenMcpServers = onOpenMcpServers,
                         showBackupDot = !state.backupFeatureSeen,
