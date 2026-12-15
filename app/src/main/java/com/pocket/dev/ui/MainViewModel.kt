@@ -2438,8 +2438,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             getApplication(),
             Intent(getApplication(), RuntimeSetupService::class.java)
                 .setAction(RuntimeSetupService.ACTION_START)
-                .putExtra(RuntimeSetupService.EXTRA_STACKS, stacks)
-                .putExtra(RuntimeSetupService.EXTRA_AGENT, _state.value.agentKind.name),
+                .putExtra(RuntimeSetupService.EXTRA_STACKS, stacks),
         )
     }
 
@@ -5539,6 +5538,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun sendPrompt(prompt: String, selectedSkill: String?) {
         // Task 11 safety net: never start a session before the runtime exists.
         if (!ensureRuntimeInstalled()) return
+        // Agents are never pre-downloaded: install the selected one on first use.
+        if (!installer.isAgentInstalled(_state.value.agentKind)) {
+            installAgent(_state.value.agentKind)
+            _state.update { it.copy(toastMessage = str(R.string.vm_agent_installing_first_use)) }
+            return
+        }
         val project = state.value.activeProject ?: return
         if (_state.value.agentKind == AgentKind.ANTIGRAVITY && _state.value.agentUpdating == AgentKind.ANTIGRAVITY) {
             _state.update { it.copy(toastMessage = it.agentUpdateMessage) }

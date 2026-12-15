@@ -35,9 +35,10 @@ val privacyPolicyUrl = "https://github.com/abironfire1820/MOBILEHARNESS/blob/mai
 val generatedRuntimeAssets = layout.buildDirectory.dir("generated/runtime-assets")
 
 val prepareOfflineRuntimeAssets = tasks.register<Sync>("prepareOfflineRuntimeAssets") {
+    // No coding-agent bundle: agents are never built into the APK and always
+    // download on demand at first use (see RuntimeInstaller.ensureInstalled).
     from(
         runtimeBundleDir.file("pocketdev-core-arm64-2026.09.5.tar.zst"),
-        runtimeBundleDir.file("pocketdev-claude-arm64-2026.11.1.tar.zst"),
         runtimeBundleDir.file("pocketdev-python-arm64-2026.09.2.tar.zst"),
         runtimeBundleDir.file("pocketdev-android-arm64-2026.09.1.tar.zst"),
     )

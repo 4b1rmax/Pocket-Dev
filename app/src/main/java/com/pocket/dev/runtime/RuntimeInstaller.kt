@@ -160,9 +160,12 @@ class RuntimeInstaller(private val context: Context) {
 
     suspend fun ensureInstalled(
         selectedStacks: Set<DevStack> = emptySet(),
-        agent: com.pocket.dev.model.AgentKind = com.pocket.dev.model.AgentKind.CLAUDE_CODE,
         onProgress: suspend (RuntimeInstallProgress) -> Unit,
     ): InstalledRuntime {
+        // NOTE: no coding agent is installed here. First-run installs only the
+        // core runtime (+ user-selected stacks); each agent downloads on demand
+        // via ensureAgentInstalled when the user actually starts using it, so a
+        // fresh install never pulls ~120 MB of agent the user may not want.
         require(
             supportsArm64Runtime(
                 android.os.Build.SUPPORTED_ABIS,
@@ -243,10 +246,6 @@ class RuntimeInstaller(private val context: Context) {
             applyStack(proot, stack, from, from + slice, onProgress)
         }
 
-        when (agent) {
-            com.pocket.dev.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(proot, 0.985f, onProgress)
-            com.pocket.dev.model.AgentKind.ANTIGRAVITY -> ensureAgyInstalled(proot, 0.985f, onProgress)
-        }
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_setup_complete), 1f))
         return InstalledRuntime(proot, rootfs)
     }

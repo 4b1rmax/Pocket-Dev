@@ -266,13 +266,11 @@ class RuntimeSetupService : Service() {
             val stacks = intent?.getStringExtra(EXTRA_STACKS).orEmpty().split(',')
                 .mapNotNull { name -> runCatching { DevStack.valueOf(name) }.getOrNull() }
                 .toSet()
-            val agent = runCatching {
-                com.pocket.dev.model.AgentKind.valueOf(intent?.getStringExtra(EXTRA_AGENT).orEmpty())
-            }.getOrDefault(com.pocket.dev.model.AgentKind.CLAUDE_CODE)
             RuntimeSetupController.begin(this)
             installJob = scope.launch {
                 try {
-                    RuntimeInstaller(this@RuntimeSetupService).ensureInstalled(stacks, agent) { progress ->
+                    // Core + selected stacks only; agents install on demand (see RuntimeInstaller).
+                    RuntimeInstaller(this@RuntimeSetupService).ensureInstalled(stacks) { progress ->
                         RuntimeSetupController.update(this@RuntimeSetupService, progress)
                         updateNotification(progress.event == RuntimeInstallEvent.COMMAND_COMPLETED)
                     }
