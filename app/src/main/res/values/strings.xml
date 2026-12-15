@@ -314,6 +314,8 @@
     <string name="provider_title_opencode_go">OpenCode Go</string>
     <string name="provider_title_nvidia">NVIDIA NIM</string>
     <string name="provider_title_custom">Custom API</string>
+    <string name="provider_title_freellmapi">FreeLLMAPI gateway</string>
+    <string name="provider_subtitle_freellmapi">All providers through one local gateway · one unified key</string>
     <string name="provider_subtitle_claude">Pro, Max, Team or Enterprise</string>
     <string name="provider_subtitle_anthropic">Usage billed through Console</string>
     <string name="provider_subtitle_openrouter">Use your OpenRouter API key</string>

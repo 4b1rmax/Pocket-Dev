@@ -27,6 +27,7 @@ fun ProviderKind.titleRes(): Int = when (this) {
     ProviderKind.OPENCODE_ZEN -> R.string.provider_title_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_title_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_title_nvidia
+    ProviderKind.FREELLMAPI -> R.string.provider_title_freellmapi
     ProviderKind.CUSTOM -> R.string.provider_title_custom
 }
 
@@ -40,6 +41,7 @@ fun ProviderKind.subtitleRes(): Int = when (this) {
     ProviderKind.OPENCODE_ZEN -> R.string.provider_subtitle_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_subtitle_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_subtitle_nvidia
+    ProviderKind.FREELLMAPI -> R.string.provider_subtitle_freellmapi
 }
 
 @StringRes
