@@ -93,7 +93,7 @@ internal fun listIdeFiles(root: File, maxDepth: Int = 3, limit: Int = 200): List
                 if (entry.name !in setOf("node_modules", "build", "dist", "target", ".git")) walk(entry, depth + 1)
             } else if (entry.extension.lowercase() in IDE_EXTENSIONS) {
                 runCatching {
-                    val relative = entry.canonicalFile.toPath().relativeTo(base).toString()
+                    val relative = base.relativize(entry.canonicalFile.toPath()).toString()
                     results += relative
                 }
             }
