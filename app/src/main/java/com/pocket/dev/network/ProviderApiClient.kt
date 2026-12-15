@@ -233,6 +233,7 @@ class ProviderApiClient(private val context: Context? = null) {
         val base = baseUrl.trim().trimEnd('/')
         val withoutAnthropic = base.removeSuffix("/anthropic")
         val candidates = when (protocol) {
+            ProviderProtocol.FREELLM_API -> listOf("${freeLlmApiBase(base)}/models?execution_status=ready")
             ProviderProtocol.OPENROUTER -> listOf("$base/v1/models")
             ProviderProtocol.OPENAI_CHAT, ProviderProtocol.OPENAI_RESPONSES -> listOf("$base/models")
             else -> listOf("$base/v1/models", "$base/models", "$withoutAnthropic/models", "$withoutAnthropic/v1/models")
@@ -243,6 +244,7 @@ class ProviderApiClient(private val context: Context? = null) {
     internal fun messagesEndpoint(baseUrl: String, protocol: ProviderProtocol): String {
         val base = baseUrl.trim().trimEnd('/')
         return when (protocol) {
+            ProviderProtocol.FREELLM_API -> "${freeLlmApiBase(base)}/messages"
             ProviderProtocol.OPENROUTER -> "$base/v1/messages"
             ProviderProtocol.OPENAI_CHAT -> "$base/chat/completions"
             ProviderProtocol.OPENAI_RESPONSES -> "$base/responses"
@@ -346,6 +348,15 @@ class ProviderApiClient(private val context: Context? = null) {
             "reward", "video-detector", "nemotron-parse",
         )
     }
+}
+
+/**
+ * Normalizes a FreeLLMAPI base URL to its `/v1` root, accepting both
+ * `http://127.0.0.1:3001` and `http://127.0.0.1:3001/v1` (remote instances too).
+ */
+internal fun freeLlmApiBase(baseUrl: String): String {
+    val trimmed = baseUrl.trim().trimEnd('/')
+    return if (trimmed.endsWith("/v1")) trimmed else "$trimmed/v1"
 }
 
 object ModelResponseParser {

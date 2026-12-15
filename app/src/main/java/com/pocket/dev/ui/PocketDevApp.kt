@@ -1990,7 +1990,12 @@ private fun ProviderCredentialsStep(
                         label = { Text(stringResource(R.string.provider_api_key)) },
                         placeholder = { Text(stringResource(if (hasStoredSecret) R.string.provider_saved_key_placeholder else R.string.provider_enter_key)) },
                         supportingText = {
-                            if (hasStoredSecret && apiKey.isBlank()) Text(stringResource(R.string.provider_saved_key_ready))
+                            when {
+                                provider == ProviderKind.FREELLMAPI ->
+                                    Text(stringResource(R.string.provider_freellmapi_key_help))
+                                hasStoredSecret && apiKey.isBlank() ->
+                                    Text(stringResource(R.string.provider_saved_key_ready))
+                            }
                         },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),

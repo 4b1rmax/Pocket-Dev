@@ -82,6 +82,14 @@ object RuntimeLaunchConfigBuilder {
                 environment["ANTHROPIC_BASE_URL"] = (localGatewayUrl ?: profile.resolvedBaseUrl).trimEnd('/')
                 environment["ANTHROPIC_MODEL"] = profile.model
             }
+            com.pocket.dev.model.ProviderProtocol.FREELLM_API -> {
+                // FreeLLMAPI speaks Anthropic Messages format at /v1/messages on the
+                // gateway root; Claude Code appends the path itself, so strip /v1.
+                // authToken below carries the FreeLLMAPI unified key.
+                environment["ANTHROPIC_BASE_URL"] =
+                    profile.resolvedBaseUrl.trim().trimEnd('/').removeSuffix("/v1")
+                environment["ANTHROPIC_MODEL"] = profile.model
+            }
             com.pocket.dev.model.ProviderProtocol.OPENAI_RESPONSES,
             com.pocket.dev.model.ProviderProtocol.OPENAI_CHAT,
             -> {

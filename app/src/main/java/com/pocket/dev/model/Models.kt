@@ -6,7 +6,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.random.Random
 
-enum class ProviderProtocol { CLAUDE_LOGIN, ANTHROPIC, ANTHROPIC_GATEWAY, OPENROUTER, OPENAI_RESPONSES, OPENAI_CHAT }
+enum class ProviderProtocol { CLAUDE_LOGIN, ANTHROPIC, ANTHROPIC_GATEWAY, OPENROUTER, OPENAI_RESPONSES, OPENAI_CHAT, FREELLM_API }
 
 enum class ProviderKind(
     val title: String,
@@ -48,6 +48,14 @@ enum class ProviderKind(
         "https://integrate.api.nvidia.com/v1",
         "qwen/qwen2.5-coder-32b-instruct",
         fixedBaseUrl = true,
+        fixedProtocol = true,
+    ),
+    FREELLMAPI(
+        "FreeLLMAPI gateway",
+        "All providers through one local gateway · one unified key",
+        ProviderProtocol.FREELLM_API,
+        "http://127.0.0.1:3001/v1",
+        "auto",
         fixedProtocol = true,
     ),
     CUSTOM("Custom API", "Anthropic-compatible endpoint", ProviderProtocol.ANTHROPIC_GATEWAY, "", "", true),
