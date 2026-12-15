@@ -37,8 +37,9 @@ val generatedRuntimeAssets = layout.buildDirectory.dir("generated/runtime-assets
 val prepareOfflineRuntimeAssets = tasks.register<Sync>("prepareOfflineRuntimeAssets") {
     // No coding-agent bundle: agents are never built into the APK and always
     // download on demand at first use (see RuntimeInstaller.ensureInstalled).
+    // No core bundle either: the bundled newborn Ubuntu sandbox
+    // (assets/sandbox.tar.gz, all flavors) is the core rootfs.
     from(
-        runtimeBundleDir.file("pocketdev-core-arm64-2026.09.5.tar.zst"),
         runtimeBundleDir.file("pocketdev-python-arm64-2026.09.2.tar.zst"),
         runtimeBundleDir.file("pocketdev-android-arm64-2026.09.1.tar.zst"),
     )

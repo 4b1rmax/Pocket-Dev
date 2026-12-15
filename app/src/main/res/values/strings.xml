@@ -66,10 +66,6 @@
     <string name="first_run_desc">One quick download installs the coding runtime on this phone. You can change toolchains later in Settings.</string>
     <string name="first_run_download">Download &amp; continue</string>
     <string name="first_run_download_hint">Needs internet once; the download then runs in the background.</string>
-    <string name="first_run_sandbox_title">Your own sandbox (optional)</string>
-    <string name="first_run_sandbox_desc">If you keep sandbox.tar.gz in Download/sandbox, pocket Dev can use it as the runtime instead of downloading the core bundle.</string>
-    <string name="first_run_allow_storage">Allow storage access</string>
-    <string name="first_run_storage_granted">Storage access allowed — sandbox.tar.gz will be used when present.</string>
     <string name="first_run_notifications_title">Notifications (optional)</string>
     <string name="first_run_notifications_desc">Used only to show task progress while the agent works in the background.</string>
     <string name="first_run_allow_notifications">Allow notifications</string>

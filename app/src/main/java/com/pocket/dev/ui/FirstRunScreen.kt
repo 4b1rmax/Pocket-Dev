@@ -94,25 +94,7 @@ internal fun FirstRunScreen(
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
     }
-    // Optional storage access so first-run can use the user's own
-    // Download/sandbox/sandbox.tar.gz rootfs instead of downloading core.
-    var storageGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-            ) == PackageManager.PERMISSION_GRANTED,
-        )
-    }
-    val storageLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> storageGranted = granted }
-    LaunchedEffect(Unit) {
-        storageGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_EXTERNAL_STORAGE,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
+
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -237,47 +219,6 @@ internal fun FirstRunScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                 )
-            }
-
-            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-                Spacer(Modifier.height(18.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                stringResource(R.string.first_run_sandbox_title),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            stringResource(R.string.first_run_sandbox_desc),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        if (!storageGranted) {
-                            Button(onClick = { storageLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE) }) {
-                                Text(stringResource(R.string.first_run_allow_storage))
-                            }
-                        } else {
-                            Text(
-                                stringResource(R.string.first_run_storage_granted),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 12.sp,
-                            )
-                        }
-                    }
-                }
             }
 
             if (!backgroundSetupComplete) {
