@@ -19,7 +19,7 @@
 - [x] Task 1: Rename to pocket Dev — package `com.pocket.dev`, branding, README/privacy rewrite | verify: CI green
 - [x] Task 2: Strip languages, quick project, project types, whats-new | verify: CI green
 - [x] Task 3: New project model + SAF folder picker | verify: CI green
-- [ ] Task 4: New home screen (glass, grid, agent pill) | verify: CI green + phone scroll test
+- [x] Task 4: New home screen (glass, grid, agent pill) | verify: CI green (run 49457782087) — phone scroll test বাকি
 - [ ] Task 5: Read-only agent terminal (AntiGem style)
 - [ ] Task 6: Real project preview (web, Android, hyperframes)
 - [ ] Task 7: Catalog-driven agents, nothing built-in (catalog.json + AgentInstaller) | verify: catalog entry unit test

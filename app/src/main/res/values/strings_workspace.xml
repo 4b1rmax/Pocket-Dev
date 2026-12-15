@@ -26,6 +26,10 @@
     <string name="ws_terminal_linux_title">Linux Terminal</string>
     <string name="ws_terminal_linux_subtitle">Ubuntu 20.04 · PRoot Sandbox</string>
     <string name="ws_terminal_clear_output">Clear output</string>
+    <string name="ws_terminal_session">Terminal</string>
+    <string name="ws_terminal_idle">idle</string>
+    <string name="ws_terminal_copy_all">Copy all output</string>
+    <string name="ws_terminal_jump_to_bottom">Jump to bottom</string>
     <string name="ws_terminal_previous_command">Previous command</string>
     <string name="ws_terminal_next_command">Next command</string>
     <string name="ws_terminal_cursor_left">Move cursor left</string>

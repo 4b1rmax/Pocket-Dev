@@ -438,10 +438,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onCreateChat = viewModel::createChat,
                 onSwitchChat = viewModel::switchChat,
                 onTerminalRun = viewModel::requestProjectTerminalCommand,
-                onTerminalInput = viewModel::sendProjectTerminalInput,
-                onTerminalInterrupt = viewModel::interruptProjectTerminalCommand,
-                onTerminalPrepare = viewModel::prepareProjectTerminalCommand,
-                onTerminalDraftConsumed = viewModel::consumeProjectTerminalDraft,
                 onTerminalOpened = viewModel::openProjectTerminal,
                 onTerminalStop = viewModel::stopProjectTerminalCommand,
                 onTerminalClear = viewModel::clearProjectTerminal,
@@ -2229,14 +2225,7 @@ private fun RootScreenHost(
     onOpenMcpServers: () -> Unit,
 ) {
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
-    var showQuickTerminal by rememberSaveable { mutableStateOf(false) }
     var animeStudioProject by rememberSaveable { mutableStateOf<String?>(null) }
-    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val terminalLines by viewModel.terminalLines.collectAsStateWithLifecycle()
-    val isTerminalRunning by viewModel.isTerminalRunning.collectAsStateWithLifecycle()
-    val terminalLiveOutput by viewModel.terminalLiveOutput.collectAsStateWithLifecycle()
-    val terminalCurrentCommand by viewModel.terminalCurrentCommand.collectAsStateWithLifecycle()
-
     // No bottom nav bar any more: back from Agent/Settings returns to the project list
     BackHandler(enabled = screen != RootScreen.PROJECTS) { screen = RootScreen.PROJECTS }
 
@@ -2406,104 +2395,6 @@ private fun RootScreenHost(
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-    }
-    if (showQuickTerminal) {
-        QuickTerminalSheet(
-            onDismiss = { showQuickTerminal = false },
-        ) {
-            TerminalScreen(
-                lines = terminalLines,
-                isRunning = isTerminalRunning,
-                onRun = viewModel::runTerminalCommand,
-                onInput = viewModel::sendTerminalInput,
-                onInterrupt = viewModel::interruptTerminalCommand,
-                onClear = viewModel::clearTerminal,
-                onToggleTheme = viewModel::toggleTheme,
-                themeMode = state.themeMode,
-                liveOutput = terminalLiveOutput,
-                currentCommand = terminalCurrentCommand,
-                showThemeAction = false,
-                showQuickCommands = true,
-                compactHeader = true,
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickTerminalSheet(
-    onDismiss: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    var sheetFraction by rememberSaveable { mutableFloatStateOf(0.60f) }
-    BackHandler(onBack = onDismiss)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val maxHeightPx = with(density) { maxHeight.toPx() }
-        val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
-        LaunchedEffect(keyboardVisible) {
-            if (keyboardVisible) sheetFraction = 0.85f
-        }
-        val dragState = rememberDraggableState { dragAmount ->
-            sheetFraction = (sheetFraction - dragAmount / maxHeightPx)
-                .coerceIn(0.40f, 0.85f)
-        }
-        Box(Modifier.fillMaxSize()) {
-            // Dimmed backdrop — tap to dismiss.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                        onClick = onDismiss,
-                    ),
-            )
-            // This container consumes the keyboard inset outside the sheet rather
-            // than turning it into empty padding inside the terminal.
-            Box(Modifier.fillMaxSize().imePadding()) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .fillMaxHeight(sheetFraction)
-                        .draggable(
-                            state = dragState,
-                            orientation = Orientation.Vertical,
-                            startDragImmediately = false,
-                        ),
-                    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                    // Plain theme surface without tonal elevation: the app theme doesn't define
-                    // surfaceContainer* (falls back to M3 lavender) and tonal elevation tints
-                    // every nested Surface orange.
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 28.dp,
-                ) {
-                    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                Modifier
-                                    .width(36.dp)
-                                    .height(4.dp)
-                                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f), CircleShape),
-                            )
-                        }
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        )
-                        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
                     }
                 }
             }
@@ -4277,10 +4168,6 @@ private fun WorkspaceScreen(
     onCreateChat: () -> Unit,
     onSwitchChat: (String) -> Unit,
     onTerminalRun: (String) -> Unit,
-    onTerminalInput: (String) -> Unit,
-    onTerminalInterrupt: () -> Unit,
-    onTerminalPrepare: (String) -> Unit,
-    onTerminalDraftConsumed: () -> Unit,
     onTerminalOpened: () -> Unit,
     onTerminalStop: () -> Unit,
     onTerminalClear: () -> Unit,
@@ -4660,7 +4547,7 @@ private fun WorkspaceScreen(
                     onRunInTerminal = { command ->
                         selectedTab = WorkspaceTab.TERMINAL
                         onTerminalOpened()
-                        onTerminalPrepare(command)
+                        onTerminalRun(command)
                     },
                     queuedFollowUps = state.queuedFollowUps,
                     onSteerFollowUp = onSteerFollowUp,
@@ -4719,23 +4606,12 @@ private fun WorkspaceScreen(
                 WorkspaceTab.TERMINAL -> TerminalScreen(
                     lines = state.projectTerminalLines,
                     isRunning = state.projectTerminalRunning,
-                    onRun = onTerminalRun,
-                    onInput = onTerminalInput,
-                    onInterrupt = onTerminalInterrupt,
-                    onClear = onTerminalClear,
-                    onToggleTheme = {},
-                    themeMode = state.themeMode,
-                    title = stringResource(R.string.workspace_project_terminal),
-                    subtitle = "${state.projectTerminalCwd} · Ubuntu PRoot",
+                    projectName = state.activeProject?.name ?: stringResource(R.string.tab_projects),
+                    agentName = state.agentKind.title,
                     liveOutput = state.projectTerminalLiveOutput,
                     currentCommand = state.projectTerminalCommand,
-                    commandDraft = state.projectTerminalDraft,
-                    onCommandDraftConsumed = onTerminalDraftConsumed,
-                    promptPath = state.projectTerminalCwd,
+                    onClear = onTerminalClear,
                     onStop = onTerminalStop,
-                    showThemeAction = false,
-                    showQuickCommands = false,
-                    compactHeader = true,
                 )
                 WorkspaceTab.CHANGES -> ChangesTab(
                     state.changes,
