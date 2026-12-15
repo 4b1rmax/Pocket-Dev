@@ -39,6 +39,7 @@ import com.pocket.dev.model.Project
 import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.deriveProjectPath
+import com.pocket.dev.model.HyperframesBundle
 import com.pocket.dev.model.ProviderProfile
 import com.pocket.dev.model.RuntimeEvent
 import com.pocket.dev.model.ToolRequest
@@ -2937,7 +2938,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val blocks = runCatching {
                 val app = getApplication<Application>()
                 app.assets.open("hyperframes.zip").use { input ->
-                    com.pocket.dev.model.HyperframesBundle.loadFromZip(input.readBytes())
+                    HyperframesBundle.loadFromZip(input.readBytes())
                 }
             }.getOrDefault(emptyList())
             _state.update { it.copy(hyperframesBlocks = blocks) }

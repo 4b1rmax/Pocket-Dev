@@ -101,19 +101,21 @@ object DocxTextExtractor {
         val xml = runCatching {
             ZipInputStream(bytes.inputStream()).use { zip ->
                 var entry = zip.nextEntry
-                while (entry != null) {
+                var found: String? = null
+                while (entry != null && found == null) {
                     if (entry.name == "word/document.xml") {
-                        zip.readBytes().toString(Charsets.UTF_8)
+                        found = zip.readBytes().toString(Charsets.UTF_8)
                     } else {
                         entry = zip.nextEntry
                     }
                 }
+                found
             }
         }.getOrNull() ?: return null
         return xmlToText(xml)
     }
 
-    fun xmlToText(xml: String): String {
+    fun xmlToText(xml: String): String? {
         val withBreaks = xml
             .replace(Regex("<w:p[ >]"), "\n<w:p ")
             .replace("</w:p>", "\n")
@@ -134,7 +136,6 @@ object DocxTextExtractor {
             .joinToString("\n")
             .take(MAX_CHARS)
             .ifBlank { null }
-            ?: return null
     }
 }
 
@@ -149,8 +150,8 @@ data class HyperframesBlock(
 
 /**
  * Parses `docs/catalog/blocks/*.mdx` frontmatter (title/description) plus the
- * embedded ```html composition so the panel can list blocks. Pure string work,
- * unit-testable with fixtures.
+ * embedded html composition block so the panel can list blocks. Pure string
+ * work, unit-testable with fixtures.
  */
 object HyperframesCatalogParser {
 
