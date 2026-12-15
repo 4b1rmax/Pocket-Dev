@@ -21,7 +21,7 @@
 - [x] Task 3: New project model + SAF folder picker | verify: CI green
 - [x] Task 4: New home screen (glass, grid, agent pill) | verify: CI green (run 49457782087) — phone scroll test বাকি
 - [x] Task 5: Read-only agent terminal (AntiGem style) | verify: CI green (run 49460257176)
-- [ ] Task 6: Real project preview (web, Android, hyperframes)
+- [x] Task 6: Real project preview (web, hyperframes) | verify: CI green (run 49462225505) — Android preview deferred
 - [ ] Task 7: Catalog-driven agents, nothing built-in (catalog.json + AgentInstaller) | verify: catalog entry unit test
 - [ ] Task 8: Unlimited custom providers | verify: save/load/migrate test
 - [ ] Task 9: JCode-only teams | verify: team state machine unit test
