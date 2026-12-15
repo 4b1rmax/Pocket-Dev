@@ -22,7 +22,7 @@
 - [x] Task 4: New home screen (glass, grid, agent pill) | verify: CI green (run 49457782087) — phone scroll test বাকি
 - [x] Task 5: Read-only agent terminal (AntiGem style) | verify: CI green (run 49460257176)
 - [x] Task 6: Real project preview (web, hyperframes) | verify: CI green (run 49462225505) — Android preview deferred
-- [ ] Task 7: Catalog-driven agents, nothing built-in (catalog.json + AgentInstaller) | 7a done: catalog.json + parser + Agents screen + unit test (CI green run 49463497640) · 7b বাকি: AgentInstaller/generic-cli
+- [x] Task 7b-1: Catalog agent installer (npm/pip/tarball) with install/uninstall/progress | verify: CI green (run 49465418934)
 - [ ] Task 8: Unlimited custom providers | verify: save/load/migrate test
 - [ ] Task 9: JCode-only teams | verify: team state machine unit test
 - [ ] Task 10: Storage / Documents / Hyperframes panels
