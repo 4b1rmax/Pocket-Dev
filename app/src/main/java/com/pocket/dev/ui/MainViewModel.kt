@@ -433,6 +433,18 @@ data class AppUiState(
     val teamReports: List<RuntimeEvent.TeamWorkerReport> = emptyList(),
     val activeTeamId: String? = null,
     val teamsVisible: Boolean = false,
+    // Task 10: Storage / Documents / Hyperframes panels
+    val storageVisible: Boolean = false,
+    val documentsVisible: Boolean = false,
+    val hyperframesVisible: Boolean = false,
+    val storageTreeUri: String = "",
+    val storageEntries: List<com.pocket.dev.data.StorageEntry> = emptyList(),
+    val storagePath: List<com.pocket.dev.data.StorageEntry> = emptyList(),
+    val storageSearchQuery: String = "",
+    val storageLoading: Boolean = false,
+    val storagePreview: com.pocket.dev.data.StorageEntry? = null,
+    val hyperframesBlocks: List<com.pocket.dev.model.HyperframesBlock> = emptyList(),
+    val hyperframesSelected: com.pocket.dev.model.HyperframesBlock? = null,
 ) {
     /** JCode-only Teams gate: entry point stays hidden until JCode is installed. */
     val jcodeInstalled: Boolean
@@ -573,6 +585,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }.toSet() + DevStack.WEB,
             backupFeatureSeen = preferences.backupFeatureSeen,
             teams = preferences.loadTeams(),
+            storageTreeUri = preferences.storageTreeUri,
         ),
     )
 
@@ -645,6 +658,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+        viewModelScope.launch { loadHyperframesBlocks() }
         viewModelScope.launch { antigravityRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { jcodeRuntime.events.collect(::onJcodeRuntimeEvent) }
         viewModelScope.launch {
@@ -2798,6 +2812,135 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ),
                 )
             }
+        }
+    }
+
+    // ---- Task 10: Storage / Documents / Hyperframes panels ----
+
+    private val storageBrowser = com.pocket.dev.data.StorageBrowser(application)
+    private var storageDocumentsMode: Boolean = false
+
+    fun openStoragePanel() {
+        storageDocumentsMode = false
+        _state.update { it.copy(storageVisible = true, documentsVisible = false) }
+        refreshStorageRoot()
+    }
+
+    fun closeStoragePanel() {
+        _state.update { it.copy(storageVisible = false, storagePreview = null, storagePath = emptyList()) }
+    }
+
+    fun openDocumentsPanel() {
+        storageDocumentsMode = true
+        _state.update { it.copy(documentsVisible = true, storageVisible = false) }
+        refreshStorageRoot()
+    }
+
+    fun closeDocumentsPanel() {
+        _state.update { it.copy(documentsVisible = false, storagePreview = null, storagePath = emptyList()) }
+    }
+
+    fun openHyperframesPanel() {
+        _state.update { it.copy(hyperframesVisible = true) }
+    }
+
+    fun closeHyperframesPanel() {
+        _state.update { it.copy(hyperframesVisible = false, hyperframesSelected = null) }
+    }
+
+    fun grantStorageTree(uri: Uri) {
+        // Persistable read+write so "set as project folder" can reuse the same grant.
+        runCatching {
+            getApplication<Application>().contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+        preferences.storageTreeUri = uri.toString()
+        _state.update { it.copy(storageTreeUri = uri.toString()) }
+        refreshStorageRoot()
+    }
+
+    fun setStorageSearchQuery(query: String) {
+        _state.update { it.copy(storageSearchQuery = query) }
+    }
+
+    fun openStorageFolder(entry: com.pocket.dev.data.StorageEntry) {
+        val newPath = _state.value.storagePath + entry
+        _state.update { it.copy(storagePath = newPath, storageLoading = true, storagePreview = null) }
+        loadStorageFolder(newPath.lastOrNull()?.documentId)
+    }
+
+    fun navigateStoragePath(index: Int) {
+        val path = _state.value.storagePath.take(index + 1)
+        _state.update { it.copy(storagePath = path, storageLoading = true, storagePreview = null) }
+        loadStorageFolder(path.lastOrNull()?.documentId)
+    }
+
+    fun openStorageFile(entry: com.pocket.dev.data.StorageEntry) {
+        _state.update { it.copy(storagePreview = entry) }
+    }
+
+    fun closeStoragePreview() {
+        _state.update { it.copy(storagePreview = null) }
+    }
+
+    /** Reuses the Task 3 bring-existing flow so the folder becomes a normal project. */
+    fun setFolderAsProject(entry: com.pocket.dev.data.StorageEntry) {
+        val treeUri = runCatching {
+            android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                Uri.parse(_state.value.storageTreeUri),
+                entry.documentId,
+            )
+        }.getOrNull() ?: return
+        bringExistingProject(treeUri, entry.name, copyGitHub = false)
+        _state.update { it.copy(storageVisible = false, documentsVisible = false, storagePreview = null) }
+    }
+
+    fun selectHyperframesBlock(block: com.pocket.dev.model.HyperframesBlock) {
+        _state.update { it.copy(hyperframesSelected = block) }
+    }
+
+    private fun refreshStorageRoot() {
+        val tree = _state.value.storageTreeUri.takeIf { it.isNotBlank() } ?: return
+        _state.update { it.copy(storagePath = emptyList(), storageLoading = true, storagePreview = null) }
+        loadStorageFolder(null)
+    }
+
+    private fun loadStorageFolder(parentDocumentId: String?) {
+        val tree = _state.value.storageTreeUri.takeIf { it.isNotBlank() } ?: run {
+            _state.update { it.copy(storageLoading = false, storageEntries = emptyList()) }
+            return
+        }
+        val treeUri = Uri.parse(tree)
+        val documentsMode = storageDocumentsMode
+        viewModelScope.launch(Dispatchers.IO) {
+            val all = storageBrowser.childrenOf(treeUri, parentDocumentId)
+            val filtered = if (documentsMode) {
+                all.filter { entry ->
+                    entry.isDirectory || com.pocket.dev.model.StorageFileClassifier.isDocument(entry.name)
+                }
+            } else {
+                all
+            }
+            val query = _state.value.storageSearchQuery.trim().lowercase()
+            val visible = if (query.isBlank()) filtered else filtered.filter {
+                it.name.lowercase().contains(query)
+            }
+            _state.update { it.copy(storageEntries = visible, storageLoading = false) }
+        }
+    }
+
+    private fun loadHyperframesBlocks() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val blocks = runCatching {
+                val app = getApplication<Application>()
+                app.assets.open("hyperframes.zip").use { input ->
+                    com.pocket.dev.model.HyperframesBundle.loadFromZip(input.readBytes())
+                }
+            }.getOrDefault(emptyList())
+            _state.update { it.copy(hyperframesBlocks = blocks) }
         }
     }
 

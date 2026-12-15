@@ -35,6 +35,32 @@
     <string name="teams_home_card_title">Teams</string>
     <string name="teams_home_card_desc">JCode coordinator + parallel workers</string>
 
+    <!-- Storage / Documents / Hyperframes (Task 10) -->
+    <string name="storage_title">Storage</string>
+    <string name="storage_subtitle">Browse folders you granted access to (read-only previews).</string>
+    <string name="storage_home_card_title">Storage</string>
+    <string name="storage_home_card_desc">Browse phone folders, preview files</string>
+    <string name="storage_grant">Choose folder</string>
+    <string name="storage_grant_desc">Grant access to a folder (for example /sdcard) so the browser can list it. You can change this anytime.</string>
+    <string name="storage_empty">Nothing here yet.</string>
+    <string name="storage_search_hint">Search files…</string>
+    <string name="storage_root">Root</string>
+    <string name="storage_set_as_project">Set as project folder</string>
+    <string name="storage_preview_unavailable">Preview unavailable for this file.</string>
+    <string name="storage_external_open">Open in another app</string>
+    <string name="storage_loading">Loading…</string>
+    <string name="documents_title">Documents</string>
+    <string name="documents_subtitle">md · txt · doc · docx · pdf · html</string>
+    <string name="documents_home_card_title">Documents</string>
+    <string name="documents_home_card_desc">Read documents in-app</string>
+    <string name="hyperframes_title">Hyperframes</string>
+    <string name="hyperframes_subtitle">Bundled HTML motion blocks — tap one to preview.</string>
+    <string name="hyperframes_home_card_title">Hyperframes</string>
+    <string name="hyperframes_home_card_desc">HTML motion blocks studio</string>
+    <string name="hyperframes_empty">No blocks bundled yet.</string>
+    <string name="hyperframes_reload">Reload</string>
+    <string name="hyperframes_attribution">Blocks from heygen-com/hyperframes (Apache-2.0), bundled trimmed for size.</string>
+
     <!-- Navigation / Bottom Tabs -->
     <string name="tab_projects">Projects</string>
     <string name="tab_agent">Agent</string>

@@ -2237,7 +2237,34 @@ private fun RootScreenHost(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val openAnimeProject = animeStudioProject
-            if (state.teamsVisible && state.jcodeInstalled) {
+            if (state.storageVisible || state.documentsVisible) {
+                val documents = state.documentsVisible
+                StoragePanelScreen(
+                    titleRes = if (documents) R.string.documents_title else R.string.storage_title,
+                    subtitleRes = if (documents) R.string.documents_subtitle else R.string.storage_subtitle,
+                    treeUri = state.storageTreeUri,
+                    entries = state.storageEntries,
+                    path = state.storagePath,
+                    searchQuery = state.storageSearchQuery,
+                    loading = state.storageLoading,
+                    preview = state.storagePreview,
+                    onBack = if (documents) viewModel::closeDocumentsPanel else viewModel::closeStoragePanel,
+                    onGrantTree = viewModel::grantStorageTree,
+                    onSearchQueryChange = viewModel::setStorageSearchQuery,
+                    onOpenFolder = viewModel::openStorageFolder,
+                    onNavigatePath = viewModel::navigateStoragePath,
+                    onOpenFile = viewModel::openStorageFile,
+                    onClosePreview = viewModel::closeStoragePreview,
+                    onSetAsProject = viewModel::setFolderAsProject,
+                )
+            } else if (state.hyperframesVisible) {
+                HyperframesPanelScreen(
+                    blocks = state.hyperframesBlocks,
+                    selected = state.hyperframesSelected,
+                    onBack = viewModel::closeHyperframesPanel,
+                    onSelect = viewModel::selectHyperframesBlock,
+                )
+            } else if (state.teamsVisible && state.jcodeInstalled) {
                 TeamsScreen(
                     teams = state.teams,
                     activeTeamId = state.activeTeamId,
@@ -2284,6 +2311,9 @@ private fun RootScreenHost(
                         onInstallUpdate = viewModel::installAppUpdate,
                         onOpenAnimeStudio = viewModel::openAnimeStudio,
                         onOpenTeams = viewModel::openTeams,
+                        onOpenStorage = viewModel::openStoragePanel,
+                        onOpenDocuments = viewModel::openDocumentsPanel,
+                        onOpenHyperframes = viewModel::openHyperframesPanel,
                     )
                     RootScreen.AGENT -> AgentScreen(
                         state = state,
@@ -3278,6 +3308,38 @@ private fun ClaudeSubscriptionCredentialsStep(
     }
 }
 
+@Composable
+private fun PocketHomePanelCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    desc: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, PocketSecondary.copy(alpha = 0.45f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = PocketSecondary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(desc, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProjectsScreen(
@@ -3301,6 +3363,9 @@ private fun ProjectsScreen(
     onInstallUpdate: () -> Unit,
     onOpenAnimeStudio: (String) -> Unit,
     onOpenTeams: () -> Unit,
+    onOpenStorage: () -> Unit,
+    onOpenDocuments: () -> Unit,
+    onOpenHyperframes: () -> Unit,
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
@@ -3556,6 +3621,32 @@ private fun ProjectsScreen(
                         }
                     }
                 }
+            }
+
+            // Storage / Documents / Hyperframes cards (Task 10)
+            item {
+                PocketHomePanelCard(
+                    icon = Icons.Default.Storage,
+                    title = stringResource(R.string.storage_home_card_title),
+                    desc = stringResource(R.string.storage_home_card_desc),
+                    onClick = onOpenStorage,
+                )
+            }
+            item {
+                PocketHomePanelCard(
+                    icon = Icons.Default.Description,
+                    title = stringResource(R.string.documents_home_card_title),
+                    desc = stringResource(R.string.documents_home_card_desc),
+                    onClick = onOpenDocuments,
+                )
+            }
+            item {
+                PocketHomePanelCard(
+                    icon = Icons.Default.PlayArrow,
+                    title = stringResource(R.string.hyperframes_home_card_title),
+                    desc = stringResource(R.string.hyperframes_home_card_desc),
+                    onClick = onOpenHyperframes,
+                )
             }
 
             // Projects header

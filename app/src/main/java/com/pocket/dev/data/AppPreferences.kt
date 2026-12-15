@@ -409,6 +409,11 @@ class AppPreferences(private val context: Context) {
         preferences.edit().putString("teams_json", arr.toString()).apply()
     }
 
+    /** SAF tree URI granted for the Storage/Documents panels (Task 10). Empty = not granted yet. */
+    var storageTreeUri: String
+        get() = preferences.getString("storage_tree_uri", "").orEmpty()
+        set(value) { preferences.edit().putString("storage_tree_uri", value).apply() }
+
     fun loadTeams(): List<Team> {
         val raw = preferences.getString("teams_json", null) ?: return emptyList()
         var droppedEntries = false
