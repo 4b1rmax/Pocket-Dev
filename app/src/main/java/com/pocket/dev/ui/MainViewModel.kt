@@ -349,6 +349,7 @@ data class AppUiState(
     val currentTaskRequest: String? = null,
     val previewReady: Boolean = false,
     val previewUrl: String? = null,
+    val previewEntryFile: String? = null,
     val isRunning: Boolean = false,
     val queuedFollowUps: List<QueuedFollowUp> = emptyList(),
     val activeSessionId: String? = null,
@@ -1290,6 +1291,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         require(selected.toPath().startsWith(base.toPath())) { str(R.string.vm_unsafe_project_root) }
         return selected.apply { mkdirs() }
     }
+
+    private fun findPreviewEntryFile(project: Project): String? = runCatching {
+        val root = projectWorkspaceRoot(project)
+        listOf("index.html", "public/index.html", "src/index.html", "www/index.html", "dist/index.html")
+            .map { File(root, it) }
+            .firstOrNull { it.isFile }
+            ?.absolutePath
+    }.getOrNull()
 
     fun buildAndRunAndroidApp() {
         performAndroidAction(AndroidAction.BUILD_AND_RUN)
@@ -3151,6 +3160,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 suggestedProjectRoot = suggestedRoot,
                 previewReady = false,
                 previewUrl = null,
+                previewEntryFile = null,
                 pendingAttachments = emptyList(),
                 androidBuildRunning = false,
                 androidBuildPhase = androidBuild.phase,
@@ -3242,6 +3252,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 suggestedProjectRoot = null,
                 previewReady = false,
                 previewUrl = null,
+                previewEntryFile = null,
                 pendingAttachments = emptyList(),
             )
         }
@@ -3323,6 +3334,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 suggestedProjectRoot = null,
                 previewReady = false,
                 previewUrl = null,
+                previewEntryFile = null,
             )
         }
         preferences.saveProjects(_state.value.projects)
@@ -3388,6 +3400,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 suggestedProjectRoot = null,
                 previewReady = false,
                 previewUrl = null,
+                previewEntryFile = null,
             )
         }
         preferences.saveProjects(_state.value.projects)
@@ -4149,6 +4162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val isGitRepo = withContext(Dispatchers.IO) {
                 runCatching { File(projectWorkspaceRoot(project), ".git").exists() }.getOrDefault(false)
             }
+            val previewEntryFile = withContext(Dispatchers.IO) { findPreviewEntryFile(project) }
             if (_state.value.activeProject?.id == project.id) {
                 _state.update {
                     it.copy(
@@ -4157,6 +4171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         suggestedProjectRoot = suggestedRoot,
                         androidProjectDetected = androidProjectDetected,
                         activeProjectIsGitRepo = isGitRepo,
+                        previewEntryFile = previewEntryFile,
                     )
                 }
                 loadMissingFolderCounts(project, entries)

@@ -163,6 +163,13 @@
     <string name="ws_preview_external_blocked">External navigation is blocked in project preview</string>
     <string name="ws_open_url">Open URL</string>
     <string name="ws_refresh_preview">Refresh preview</string>
+    <string name="ws_preview_phone_width">Mobile</string>
+    <string name="ws_preview_full_width">Desktop</string>
+    <string name="ws_preview_error_log">Error log</string>
+    <string name="ws_preview_no_errors">No errors</string>
+    <string name="ws_preview_clear_errors">Clear</string>
+    <string name="ws_preview_open_external">Open externally</string>
+    <string name="ws_preview_no_source">The agent has not started a dev server and no index.html was found in the project.</string>
     <string name="rea_on_phone">On this phone</string>
     <string name="rea_companion">Companion</string>
     <string name="rea_on_phone_help">REA analyzes the selected file on your phone. The first run downloads the REA tools.</string>

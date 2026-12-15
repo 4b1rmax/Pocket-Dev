@@ -14,6 +14,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import android.provider.Settings
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -187,6 +188,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -4620,7 +4622,11 @@ private fun WorkspaceScreen(
                     onUndoFileChange,
                     onKeepFileChange,
                 )
-                WorkspaceTab.PREVIEW -> PreviewTab(state.previewReady, state.previewUrl)
+                WorkspaceTab.PREVIEW -> PreviewTab(
+                    ready = state.previewReady,
+                    url = state.previewUrl,
+                    entryFile = state.previewEntryFile,
+                )
             }
         }
     }
@@ -7094,133 +7100,214 @@ private fun DiffLineRow(line: DiffLine) {
     )
 }
 
+private enum class PreviewWidthMode { PHONE, FULL }
+
 @Composable
-private fun PreviewTab(ready: Boolean, url: String?) {
-    var address by rememberSaveable(url) { mutableStateOf(if (ready) url.orEmpty() else "") }
-    var activeUrl by rememberSaveable(url) { mutableStateOf(if (ready) url else null) }
-    var addressError by remember { mutableStateOf<String?>(null) }
+private fun PreviewTab(ready: Boolean, url: String?, entryFile: String?) {
+    var widthMode by rememberSaveable { mutableStateOf(PreviewWidthMode.FULL) }
     var loading by remember { mutableStateOf(false) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    val localUrlError = stringResource(R.string.ws_preview_use_local_url)
+    var showErrorLog by remember { mutableStateOf(false) }
+    val errors = remember { mutableStateListOf<String>() }
+    var reloadToken by remember { mutableStateOf(0) }
+    val context = LocalContext.current
     val externalBlockedError = stringResource(R.string.ws_preview_external_blocked)
 
-    val navigate = {
-        val normalized = normalizePreviewUrl(address)
-        if (normalized == null) {
-            addressError = localUrlError
-        } else {
-            addressError = null
-            address = normalized
-            activeUrl = normalized
-        }
+    // The agent's detected dev-server URL wins; otherwise a plain index.html opens from disk.
+    val targetUrl = remember(ready, url, entryFile) {
+        val detected = if (ready) url?.let { normalizePreviewUrl(it) } else null
+        detected ?: entryFile?.takeIf { it.isNotBlank() }?.let { "file://$it" }
     }
-
-    LaunchedEffect(ready, url) {
-        if (ready && !url.isNullOrBlank() && activeUrl == null) {
-            normalizePreviewUrl(url)?.let {
-                address = it
-                activeUrl = it
-            }
-        }
-    }
+    val canOpenExternally = targetUrl?.startsWith("http") == true
 
     Column(Modifier.fillMaxSize()) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            tonalElevation = 1.dp,
-        ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = address,
-                        onValueChange = {
-                            address = it
-                            addressError = null
-                        },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.workspace_preview_url)) },
-                        placeholder = { Text("localhost:3000") },
-                        leadingIcon = {
-                            Box(
-                                Modifier.size(8.dp).background(
-                                    if (activeUrl != null) PocketGreen else MaterialTheme.colorScheme.outline,
-                                    CircleShape,
-                                ),
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = navigate) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.ws_open_url))
+                    PreviewWidthChip(
+                        label = stringResource(R.string.ws_preview_phone_width),
+                        selected = widthMode == PreviewWidthMode.PHONE,
+                        onClick = { widthMode = PreviewWidthMode.PHONE },
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    PreviewWidthChip(
+                        label = stringResource(R.string.ws_preview_full_width),
+                        selected = widthMode == PreviewWidthMode.FULL,
+                        onClick = { widthMode = PreviewWidthMode.FULL },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { showErrorLog = true }, enabled = errors.isNotEmpty()) {
+                        Icon(
+                            Icons.Default.BugReport,
+                            contentDescription = stringResource(R.string.ws_preview_error_log),
+                            modifier = Modifier.size(16.dp),
+                            tint = if (errors.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(errors.size.toString(), fontSize = 12.sp)
+                    }
+                    IconButton(
+                        onClick = { reloadToken += 1 },
+                        enabled = targetUrl != null,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.ws_refresh_preview),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val target = targetUrl ?: return@IconButton
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
                             }
                         },
-                        isError = addressError != null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Uri,
-                            imeAction = ImeAction.Go,
-                        ),
-                        keyboardActions = KeyboardActions(onGo = { navigate() }),
-                    )
-                    IconButton(
-                        onClick = { webView?.reload() ?: navigate() },
-                        enabled = address.isNotBlank(),
+                        enabled = canOpenExternally,
+                        modifier = Modifier.size(34.dp),
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.ws_refresh_preview))
+                        Icon(
+                            Icons.Default.Launch,
+                            contentDescription = stringResource(R.string.ws_preview_open_external),
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
-                if (addressError != null) {
-                    Text(
-                        addressError.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(start = 16.dp, top = 3.dp),
-                    )
-                } else if (loading) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 5.dp))
-                }
+                Text(
+                    text = targetUrl ?: stringResource(R.string.workspace_preview_not_running),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    fontSize = 10.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }
-        val targetUrl = activeUrl
-        if (targetUrl == null) {
-            EmptyState(Icons.Default.PlayArrow, stringResource(R.string.workspace_preview_not_running), stringResource(R.string.workspace_preview_not_running_description))
-        } else {
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        webView = this
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                loading = newProgress < 100
-                            }
-                        }
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                                val target = request?.url ?: return true
-                                if (!target.isLoopbackPreviewUrl()) {
-                                    addressError = externalBlockedError
-                                    return true
-                                }
-                                address = target.toString()
-                                return false
-                            }
 
-                            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                                val target = request?.url ?: return blockedPreviewResponse()
-                                return if (target.isLoopbackPreviewUrl()) null else blockedPreviewResponse()
+        if (targetUrl == null) {
+            EmptyState(
+                Icons.Default.PlayArrow,
+                stringResource(R.string.workspace_preview_not_running),
+                stringResource(R.string.ws_preview_no_source),
+            )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                AndroidView(
+                    factory = { viewContext ->
+                        WebView(viewContext).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.allowFileAccess = true
+                            settings.allowContentAccess = true
+                            @Suppress("DEPRECATION")
+                            settings.allowFileAccessFromFileURLs = true
+                            // Hyperframes / HTML motion projects autoplay and need WebGL.
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    loading = newProgress in 1..99
+                                }
+
+                                override fun onConsoleMessage(message: android.webkit.ConsoleMessage?): Boolean {
+                                    val entry = message ?: return false
+                                    if (entry.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                                        errors.add("console · ${entry.message()} (${entry.lineNumber()})")
+                                    }
+                                    return false
+                                }
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                    val target = request?.url ?: return true
+                                    if (!isAllowedPreviewTarget(target)) {
+                                        errors.add(externalBlockedError)
+                                        return true
+                                    }
+                                    return false
+                                }
+
+                                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                                    val target = request?.url ?: return blockedPreviewResponse()
+                                    return if (isAllowedPreviewTarget(target)) null else blockedPreviewResponse()
+                                }
+
+                                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                                    if (request?.isForMainFrame != true) return
+                                    loading = false
+                                    errors.add("${error?.errorCode ?: 0} · ${request.url}")
+                                }
+
+                                override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
+                                    if (request?.isForMainFrame != true) return
+                                    errors.add("${errorResponse?.statusCode ?: 0} · ${request.url}")
+                                }
                             }
                         }
-                        loadUrl(targetUrl)
-                    }
-                },
-                update = { current ->
-                    webView = current
-                    if (current.url != targetUrl) current.loadUrl(targetUrl)
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+                    },
+                    update = { view ->
+                        val key = "$targetUrl#$reloadToken"
+                        if (view.tag != key) {
+                            view.tag = key
+                            if (errors.isNotEmpty()) errors.clear()
+                            loading = true
+                            view.loadUrl(targetUrl)
+                        }
+                    },
+                    modifier = if (widthMode == PreviewWidthMode.PHONE) {
+                        Modifier.fillMaxHeight().widthIn(max = 420.dp).fillMaxWidth()
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
+                )
+            }
         }
+    }
+
+    if (showErrorLog) {
+        AlertDialog(
+            onDismissRequest = { showErrorLog = false },
+            title = { Text(stringResource(R.string.ws_preview_error_log)) },
+            text = {
+                if (errors.isEmpty()) {
+                    Text(stringResource(R.string.ws_preview_no_errors), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(errors) { entry ->
+                            Text(entry, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showErrorLog = false }) { Text(stringResource(R.string.action_close)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { errors.clear(); showErrorLog = false }) { Text(stringResource(R.string.ws_preview_clear_errors)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun PreviewWidthChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent,
+        contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -7241,6 +7328,9 @@ private fun normalizePreviewUrl(input: String): String? {
         parsed.toString()
     }
 }
+
+private fun isAllowedPreviewTarget(uri: Uri): Boolean =
+    uri.scheme == "file" || uri.isLoopbackPreviewUrl()
 
 private fun Uri.isLoopbackPreviewUrl(): Boolean =
     scheme in setOf("data", "blob", "about") ||
