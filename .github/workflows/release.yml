@@ -73,19 +73,18 @@ jobs:
             echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
           fi
 
-      - name: Download Runtime Bundles for Offline Build
-        run: |
-          mkdir -p dist/runtime-bundles
-          cd dist/runtime-bundles
-          # Download from the release URL defined in build.gradle.kts
-          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-core-arm64-2026.09.5.tar.zst"
-          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-claude-arm64-2026.11.1.tar.zst"
-          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-python-arm64-2026.09.2.tar.zst"
-          wget -q "https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-android-arm64-2026.09.1.tar.zst"
-          ls -la
+      - name: Build Release APK (Online)
+        run: ./gradlew assembleOnlineRelease --no-daemon --stacktrace
 
-      - name: Build Release APK (Offline)
-        run: ./gradlew assembleOfflineRelease --no-daemon --stacktrace
+      - name: Verify package id (aapt2 badging)
+        run: |
+          AAPT2=$(echo $ANDROID_HOME/build-tools/*/aapt2 | awk '{print $1}')
+          APK=$(ls app/build/outputs/apk/online/release/*.apk | head -n1)
+          echo "Checking $APK with $AAPT2"
+          "$AAPT2" dump badging "$APK" | head -n 5
+          "$AAPT2" dump badging "$APK" | grep -q "package: name='com.pocket.dev'" \
+            && echo "package id OK: com.pocket.dev" \
+            || (echo "package id mismatch" && exit 1)
 
       - name: Sign Release APK
         if: env.MH_UPLOAD_STORE_FILE != ''
@@ -101,14 +100,14 @@ jobs:
       - name: Prepare Release Artifacts
         run: |
           mkdir -p release-artifacts
-          cp app/build/outputs/apk/offline/release/*.apk release-artifacts/
-          cp app/build/outputs/apk/offline/release/*.sha256 release-artifacts/ 2>/dev/null || true
+          cp app/build/outputs/apk/online/release/*.apk release-artifacts/
+          cp app/build/outputs/apk/online/release/*.sha256 release-artifacts/ 2>/dev/null || true
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: Mobile Harness ${{ steps.version.outputs.tag }}
+          name: pocket Dev ${{ steps.version.outputs.tag }}
           draft: false
           prerelease: false
           files: release-artifacts/*
@@ -120,7 +119,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mobile-harness-release-apk
-          path: app/build/outputs/apk/offline/release/*.apk
+          path: app/build/outputs/apk/online/release/*.apk
           retention-days: 30
 
 concurrency:

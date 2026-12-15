@@ -6324,7 +6324,7 @@ internal fun gitCommitAndPushScript(message: String, ghPath: String): String {
           "${'$'}gh" auth setup-git >/dev/null 2>&1 || true
           login=${'$'}("${'$'}gh" api user --jq .login 2>/dev/null || true)
         fi
-        git config user.name >/dev/null 2>&1 || git config user.name "${'$'}{login:-Mobile Harness}"
+        git config user.name >/dev/null 2>&1 || git config user.name "${'$'}{login:-pocket Dev}"
         git config user.email >/dev/null 2>&1 || git config user.email "${'$'}{login:-mobile-harness}@users.noreply.github.com"
         git add -A || exit 1
         if git diff --cached --quiet; then

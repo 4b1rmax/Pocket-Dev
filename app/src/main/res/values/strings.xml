@@ -198,7 +198,7 @@
 
     <!-- Background & Runtime Onboarding -->
     <string name="bg_setup_title">Prepare for reliable setup</string>
-    <string name="bg_setup_subtitle">Setup time depends on the toolchains you choose next. You may leave Mobile Harness in the background while it works.</string>
+    <string name="bg_setup_subtitle">Setup time depends on the toolchains you choose next. You may leave pocket Dev in the background while it works.</string>
     <string name="bg_step_notifications">Notifications</string>
     <string name="bg_step_background">Background</string>
     <string name="bg_step_task_protection">Task protection</string>
@@ -213,7 +213,7 @@
     <string name="bg_notifications_settings">Open notification settings</string>
     <string name="bg_notifications_skip">Continue without notifications</string>
     <string name="bg_reliability_title">Background reliability</string>
-    <string name="bg_reliability_desc">Allow Mobile Harness to continue a task when you lock the phone or switch to another app.</string>
+    <string name="bg_reliability_desc">Allow pocket Dev to continue a task when you lock the phone or switch to another app.</string>
     <string name="bg_reliability_privacy">You remain in control and can stop every task from its notification.</string>
     <string name="bg_reliability_settings">Open battery settings</string>
     <string name="bg_reliability_skip">Continue without battery exemption</string>
@@ -225,7 +225,7 @@
 
     <string name="runtime_setup_device_check_badge">DEVICE CHECK</string>
     <string name="runtime_setup_device_ready_title">Ready to build on this phone</string>
-    <string name="runtime_setup_device_ready_desc">Your phone meets the requirements. Choose your coding tools next and Mobile Harness will handle the setup.</string>
+    <string name="runtime_setup_device_ready_desc">Your phone meets the requirements. Choose your coding tools next and pocket Dev will handle the setup.</string>
     <string name="runtime_setup_sys_compat">System compatibility</string>
     <string name="runtime_setup_device_ready">Your device is ready</string>
     <string name="runtime_setup_device_unsupported">This device is unsupported</string>
@@ -248,17 +248,17 @@
     <string name="runtime_setup_coding_agent_badge">CODING AGENT</string>
     <string name="runtime_setup_coding_agent_note">Only the selected optional agent is downloaded. You can install or switch agents later from Settings.</string>
     <string name="runtime_setup_optional_toolchains_badge">OPTIONAL TOOLCHAINS</string>
-    <string name="runtime_setup_install_btn">Install Mobile Harness</string>
+    <string name="runtime_setup_install_btn">Install pocket Dev</string>
 
     <!-- Setup and Runtime Installation Screens -->
-    <string name="setup_mobile_harness">Set up Mobile Harness</string>
+    <string name="setup_mobile_harness">Set up pocket Dev</string>
     <string name="setup_local_badge">Local setup</string>
     <string name="setup_build_workspace">Build your workspace</string>
     <string name="setup_installation_progress">Installation progress</string>
     <string name="setup_estimated_time">Estimated %1$s</string>
     <string name="setup_time_minutes">%1$d–%2$d minutes</string>
     <string name="setup_live_terminal">Live setup terminal</string>
-    <string name="setup_background_note">You can leave Mobile Harness in the background and follow setup from the notification.</string>
+    <string name="setup_background_note">You can leave pocket Dev in the background and follow setup from the notification.</string>
     <string name="startup_msg_setting_up">Setting up your workspace</string>
     <string name="startup_msg_preparing_tools">Preparing your coding tools</string>
     <string name="startup_msg_almost_ready">Almost ready</string>
@@ -277,14 +277,14 @@
     <string name="runtime_msg_preparing_bridge">Preparing the Android runtime bridge</string>
     <string name="runtime_msg_runtime_ready">Private runtime is ready</string>
     <string name="runtime_msg_setup_complete">Setup complete</string>
-    <string name="runtime_msg_resuming_setup">Resuming Mobile Harness setup</string>
+    <string name="runtime_msg_resuming_setup">Resuming pocket Dev setup</string>
     <string name="runtime_msg_downloading_generic">Downloading %1$s</string>
     <string name="runtime_msg_installing_generic">Installing %1$s</string>
     <!-- Provider onboarding -->
     <string name="theme_toggle">Toggle theme</string>
     <string name="provider_setup_settings_title">AI Provider &amp; Settings</string>
     <string name="provider_device_title">Your phone is the workspace</string>
-    <string name="provider_device_desc">Mobile Harness checks compatibility before downloading the private Linux runtime.</string>
+    <string name="provider_device_desc">pocket Dev checks compatibility before downloading the private Linux runtime.</string>
     <string name="provider_memory">Memory</string>
     <string name="provider_memory_mode">%1$s GB usable · %2$s</string>
     <string name="provider_full_mode">Full mode</string>
@@ -295,7 +295,7 @@
     <string name="provider_step_of">STEP %1$d OF %2$d</string>
     <string name="provider_secure_setup">Secure setup</string>
     <string name="provider_connect_ai">Connect your AI</string>
-    <string name="provider_connect_ai_desc">Choose how Mobile Harness should access your coding model.</string>
+    <string name="provider_connect_ai_desc">Choose how pocket Dev should access your coding model.</string>
     <string name="provider_keys_secure">API keys are encrypted in Android secure storage.</string>
     <string name="provider_continue">Continue</string>
     <string name="provider_use_another_agent">Use another coding agent</string>
@@ -328,7 +328,7 @@
     <string name="provider_no_matching_models">No matching models</string>
     <string name="provider_free"> FREE</string>
     <string name="provider_encrypted_locally">Encrypted locally</string>
-    <string name="provider_endpoint_translate">Mobile Harness will translate Claude Code requests for this provider.</string>
+    <string name="provider_endpoint_translate">pocket Dev will translate Claude Code requests for this provider.</string>
     <string name="provider_endpoint_claude">Claude Code will connect through this API endpoint.</string>
     <string name="provider_fixed_by">Fixed by %1$s</string>
     <string name="provider_saved_key_placeholder">Saved securely — leave blank to keep it</string>
