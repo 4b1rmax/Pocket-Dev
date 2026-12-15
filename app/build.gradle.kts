@@ -123,7 +123,10 @@ android {
             )
         }
         release {
-            isMinifyEnabled = false
+            // R8 + resource shrink keep the release APK < 25 MB and make cold start
+            // noticeably faster on low-end devices (no feature removal).
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (hasUploadSigning) {
                 signingConfig = signingConfigs.getByName("upload")
             }
