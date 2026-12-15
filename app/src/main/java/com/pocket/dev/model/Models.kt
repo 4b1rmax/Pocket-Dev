@@ -354,6 +354,14 @@ sealed interface RuntimeEvent {
     data class PreviewStarted(override val sessionId: String, val url: String) : RuntimeEvent
     data class SessionCompleted(override val sessionId: String) : RuntimeEvent
     data class SessionFailed(override val sessionId: String, val reason: String) : RuntimeEvent
+    data class TeamWorkerReport(
+        override val sessionId: String,
+        val teamId: String,
+        val workerName: String,
+        val task: String,
+        val report: String,
+        val succeeded: Boolean,
+    ) : RuntimeEvent
 }
 
 data class ChatMessage(

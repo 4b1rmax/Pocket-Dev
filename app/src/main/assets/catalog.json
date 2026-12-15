@@ -30,7 +30,7 @@
       "kind": "tarball",
       "url": "https://github.com/1jehuang/jcode/releases/download/v1.7.0/jcode-linux-aarch64.tar.gz",
       "binary": "jcode",
-      "adapter": "generic-cli",
+      "adapter": "jcode",
       "sizeMB": 18,
       "color": "#8B5CF6",
       "mark": "JC",

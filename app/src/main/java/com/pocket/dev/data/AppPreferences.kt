@@ -9,8 +9,10 @@ import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.ProviderProfile
 import com.pocket.dev.model.ProviderProtocol
+import com.pocket.dev.model.Team
 import com.pocket.dev.model.projectSlug
 import com.pocket.dev.model.providerProfileFromJson
+import com.pocket.dev.model.teamFromJson
 import com.pocket.dev.model.toJson
 import com.pocket.dev.model.providersForAgent
 import org.json.JSONArray
@@ -400,6 +402,32 @@ class AppPreferences(private val context: Context) {
     /** Imports a full provider pool (old vault keyspace `kind.name` is preserved by caller when needed). */
     fun hasProviderProfiles(agent: AgentKind): Boolean =
         preferences.getString(providerProfilesKey(agent), null) != null
+
+    fun saveTeams(teams: List<Team>) {
+        val arr = JSONArray()
+        teams.forEach { arr.put(it.toJson()) }
+        preferences.edit().putString("teams_json", arr.toString()).apply()
+    }
+
+    fun loadTeams(): List<Team> {
+        val raw = preferences.getString("teams_json", null) ?: return emptyList()
+        var droppedEntries = false
+        val list = runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                runCatching { teamFromJson(arr.getJSONObject(i)) }
+                    .onFailure { droppedEntries = true }
+                    .getOrNull()
+            }
+        }.getOrElse {
+            droppedEntries = true
+            emptyList()
+        }
+        if (droppedEntries) {
+            preferences.edit().putString("teams_json_corrupt_backup", raw).apply()
+        }
+        return list
+    }
 
     fun saveProjects(projects: List<Project>) {
         val arr = JSONArray()

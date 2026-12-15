@@ -2237,7 +2237,20 @@ private fun RootScreenHost(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val openAnimeProject = animeStudioProject
-            if (openAnimeProject != null) {
+            if (state.teamsVisible && state.jcodeInstalled) {
+                TeamsScreen(
+                    teams = state.teams,
+                    activeTeamId = state.activeTeamId,
+                    teamReports = state.teamReports,
+                    onBack = viewModel::closeTeams,
+                    onCreateTeam = viewModel::createTeam,
+                    onStartTeam = viewModel::startTeam,
+                    onStopTeam = viewModel::stopTeam,
+                    onDeleteTeam = viewModel::deleteTeam,
+                    onSelectTeam = viewModel::selectTeam,
+                    onRefreshStatuses = viewModel::refreshTeamStatuses,
+                )
+            } else if (openAnimeProject != null) {
                 AnimeStudioScreen(
                     projectPath = openAnimeProject,
                     onBack = { animeStudioProject = null },
@@ -2270,6 +2283,7 @@ private fun RootScreenHost(
                         onToggleTheme = viewModel::toggleTheme,
                         onInstallUpdate = viewModel::installAppUpdate,
                         onOpenAnimeStudio = viewModel::openAnimeStudio,
+                        onOpenTeams = viewModel::openTeams,
                     )
                     RootScreen.AGENT -> AgentScreen(
                         state = state,
@@ -3286,6 +3300,7 @@ private fun ProjectsScreen(
     onToggleTheme: () -> Unit,
     onInstallUpdate: () -> Unit,
     onOpenAnimeStudio: (String) -> Unit,
+    onOpenTeams: () -> Unit,
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
@@ -3492,6 +3507,52 @@ private fun ProjectsScreen(
                                     Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Teams card — visible only when JCode is installed (Task 9)
+            if (state.jcodeInstalled) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenTeams() },
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, PocketSecondary.copy(alpha = 0.45f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.SmartToy, null, tint = PocketSecondary, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.teams_home_card_title),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    stringResource(R.string.teams_home_card_desc),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (state.teams.isNotEmpty()) {
+                                Text(
+                                    "${state.teams.size}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PocketSecondary,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -4587,6 +4648,7 @@ private fun WorkspaceScreen(
                     queuedFollowUps = state.queuedFollowUps,
                     onSteerFollowUp = onSteerFollowUp,
                     onRemoveFollowUp = onRemoveFollowUp,
+                    teamReports = state.teamReports,
                 )
                 WorkspaceTab.FILES -> FilesTab(
                     files = state.workspaceFiles,
@@ -6121,6 +6183,7 @@ private fun ChatTab(
     readOnly: Boolean = false,
     readOnlyBlocked: Boolean = false,
     onContinueHere: () -> Unit = {},
+    teamReports: List<com.pocket.dev.model.RuntimeEvent.TeamWorkerReport> = emptyList(),
 ) {
     val view = LocalView.current
     // Keep the screen on while the selected agent is working in this chat. Released automatically
@@ -6161,6 +6224,19 @@ private fun ChatTab(
                             finishedAtMillis = taskFinishedAtMillis,
                             thinkingActive = thinkingActive,
                         )
+                    }
+                }
+                if (teamReports.isNotEmpty()) {
+                    item(key = "teams-reports-header") {
+                        Text(
+                            stringResource(R.string.teams_reports),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    items(teamReports.takeLast(10), key = { "report-${it.sessionId}-${it.workerName}-${it.task.hashCode()}" }) { report ->
+                        WorkerReportCard(report)
                     }
                 }
                 approval?.let { request -> item { ApprovalCard(request, onApproval) } }

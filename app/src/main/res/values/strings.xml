@@ -1,6 +1,40 @@
 <resources>
     <string name="app_name">pocket Dev</string>
 
+    <!-- Teams (Task 9, JCode only) -->
+    <string name="teams_title">Teams</string>
+    <string name="teams_subtitle">JCode coordinator + parallel workers. One row per subagent, live.</string>
+    <string name="teams_new">New team</string>
+    <string name="teams_name">Team name</string>
+    <string name="teams_goal">Goal</string>
+    <string name="teams_workers">Subagents</string>
+    <string name="teams_workers_hint">%1$d worker(s), 1–5</string>
+    <string name="teams_create">Create team</string>
+    <string name="teams_start">Start</string>
+    <string name="teams_stop">Stop</string>
+    <string name="teams_stop_title">Stop team?</string>
+    <string name="teams_stop_desc">Stop %1$s and its coordinator? Running workers will be stopped.</string>
+    <string name="teams_delete_desc">Delete %1$s? The coordinator session will be stopped too.</string>
+    <string name="teams_progress">%1$d/%2$d done</string>
+    <string name="teams_created">Created %1$s</string>
+    <string name="teams_leader">Leader (coordinator)</string>
+    <string name="teams_waiting_for_workers">Waiting for leader to spawn workers…</string>
+    <string name="teams_empty">No teams yet. Create one to run a JCode coordinator with parallel workers.</string>
+    <string name="teams_reports">Worker reports</string>
+    <string name="teams_worker_task">Worker task</string>
+    <string name="teams_status_queued">Queued</string>
+    <string name="teams_status_running">Running</string>
+    <string name="teams_status_done">Done</string>
+    <string name="teams_status_failed">Failed</string>
+    <string name="teams_status_stopped">Stopped</string>
+    <string name="teams_report_show">Show report</string>
+    <string name="teams_report_hide">Hide report</string>
+    <string name="teams_jcode_required">Install JCode first — Teams needs JCode.</string>
+    <string name="teams_project_required">Create or open a project before starting a team.</string>
+    <string name="teams_invalid">Please check the team name, goal and worker count (1–5).</string>
+    <string name="teams_home_card_title">Teams</string>
+    <string name="teams_home_card_desc">JCode coordinator + parallel workers</string>
+
     <!-- Navigation / Bottom Tabs -->
     <string name="tab_projects">Projects</string>
     <string name="tab_agent">Agent</string>

@@ -58,6 +58,8 @@ import com.pocket.dev.runtime.AntigravityAuthController
 import com.pocket.dev.runtime.AntigravityAuthState
 import com.pocket.dev.runtime.AntigravityAuthStatus
 import com.pocket.dev.runtime.AntigravityRuntimeBridge
+import com.pocket.dev.runtime.JcodeRuntimeBridge
+import com.pocket.dev.runtime.JcodeTeamOrchestrator
 import com.pocket.dev.runtime.NativeSpawnProcess
 import com.pocket.dev.runtime.WorkspaceGit
 import com.pocket.dev.runtime.WorkspaceGitDiff
@@ -427,7 +429,15 @@ data class AppUiState(
     val appUpdateError: String? = null,
     val backupFeatureSeen: Boolean = true,
     val animeStudioProject: String? = null,
-)
+    val teams: List<com.pocket.dev.model.Team> = emptyList(),
+    val teamReports: List<RuntimeEvent.TeamWorkerReport> = emptyList(),
+    val activeTeamId: String? = null,
+    val teamsVisible: Boolean = false,
+) {
+    /** JCode-only Teams gate: entry point stays hidden until JCode is installed. */
+    val jcodeInstalled: Boolean
+        get() = installedCatalogAgents.containsKey("jcode")
+}
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Resolves a user-visible string in the language selected in the app. */
@@ -466,6 +476,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.value.activeChatId?.let { preferences.saveAgentConversation(AgentKind.ANTIGRAVITY, projectId, it, id) }
         },
     )
+    private val jcodeRuntime = JcodeRuntimeBridge(application) { profile -> vaultKeyForProfile(profile) }
+    private val jcodeOrchestrator = JcodeTeamOrchestrator(installer)
+    private var teamPollJob: kotlinx.coroutines.Job? = null
     private val agentRegistry = AgentRegistry.builtIns(claudeRuntime, antigravityRuntime)
     private fun activeRuntime(): com.pocket.dev.runtime.RuntimeBridge = agentRegistry.require(_state.value.agentKind).runtime
     private val providerApi = ProviderApiClient(application)
@@ -559,6 +572,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 runCatching { DevStack.valueOf(name) }.getOrNull()
             }.toSet() + DevStack.WEB,
             backupFeatureSeen = preferences.backupFeatureSeen,
+            teams = preferences.loadTeams(),
         ),
     )
 
@@ -632,6 +646,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch { antigravityRuntime.events.collect(::onRuntimeEvent) }
+        viewModelScope.launch { jcodeRuntime.events.collect(::onJcodeRuntimeEvent) }
+        viewModelScope.launch {
+            jcodeOrchestrator.reports.collect { report ->
+                _state.update { current ->
+                    current.copy(
+                        teamReports = (current.teamReports + report).takeLast(50),
+                        teams = current.teams.map { team ->
+                            if (team.id == report.teamId) {
+                                team.copy(subagents = team.subagents.map { worker ->
+                                    if (worker.name == report.workerName) {
+                                        worker.copy(report = report.report)
+                                    } else worker
+                                })
+                            } else team
+                        },
+                    )
+                }
+                preferences.saveTeams(_state.value.teams)
+            }
+        }
         viewModelScope.launch {
             antigravityAuthController.state.collect { auth ->
                 val previous = _state.value.antigravityAuth
@@ -2764,6 +2798,171 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ),
                 )
             }
+        }
+    }
+
+    // ---- Task 9: JCode-only Teams ----
+
+    fun openTeams() {
+        _state.update { it.copy(teamsVisible = true) }
+    }
+
+    fun closeTeams() {
+        _state.update { it.copy(teamsVisible = false) }
+        stopTeamPolling()
+    }
+
+    fun createTeam(name: String, goal: String, subagentCount: Int) {
+        val current = _state.value
+        if (!current.jcodeInstalled) {
+            _state.update { it.copy(toastMessage = str(R.string.teams_jcode_required)) }
+            return
+        }
+        val team = runCatching {
+            com.pocket.dev.model.Team.create(
+                name = name,
+                goal = goal,
+                subagentCount = subagentCount,
+                projectId = current.activeProject?.id.orEmpty(),
+            )
+        }.getOrElse { error ->
+            _state.update { it.copy(toastMessage = error.message ?: str(R.string.teams_invalid)) }
+            return
+        }
+        val updated = listOf(team) + current.teams
+        preferences.saveTeams(updated)
+        _state.update { it.copy(teams = updated, activeTeamId = team.id) }
+    }
+
+    fun startTeam(teamId: String) {
+        val current = _state.value
+        val team = current.teams.firstOrNull { it.id == teamId } ?: return
+        if (!current.jcodeInstalled) {
+            _state.update { it.copy(toastMessage = str(R.string.teams_jcode_required)) }
+            return
+        }
+        val project = current.activeProject ?: current.projects.firstOrNull { it.id == team.projectId }
+            ?: current.projects.firstOrNull()
+        if (project == null) {
+            _state.update { it.copy(toastMessage = str(R.string.teams_project_required)) }
+            return
+        }
+        val profile = activeProviderProfile()
+        val kickoff = jcodeOrchestrator.kickoffPrompt(team.copy(projectId = project.id))
+        val now = System.currentTimeMillis()
+        val started = team.copy(
+            projectId = project.id,
+            subagents = team.subagents.map { worker ->
+                if (worker.status == com.pocket.dev.model.SubagentStatus.FAILED ||
+                    worker.status == com.pocket.dev.model.SubagentStatus.STOPPED
+                ) worker.transitionTo(com.pocket.dev.model.SubagentStatus.QUEUED, now) else worker
+            },
+        )
+        val updated = current.teams.map { if (it.id == teamId) started else it }
+        preferences.saveTeams(updated)
+        _state.update { it.copy(teams = updated, activeTeamId = teamId) }
+        startTeamPolling()
+        viewModelScope.launch {
+            val sessionId = jcodeRuntime.startSession(
+                projectId = project.id,
+                projectSlug = project.slug,
+                prompt = kickoff,
+                conversationHistory = emptyList(),
+                provider = profile,
+                selectedSkill = null,
+            )
+            _state.update { state ->
+                state.copy(teams = state.teams.map { existing ->
+                    if (existing.id == teamId) existing.copy(coordinatorSessionId = sessionId) else existing
+                })
+            }
+            preferences.saveTeams(_state.value.teams)
+        }
+    }
+
+    fun stopTeam(teamId: String) {
+        val team = _state.value.teams.firstOrNull { it.id == teamId } ?: return
+        val now = System.currentTimeMillis()
+        val stopped = team.copy(
+            subagents = team.subagents.map { worker ->
+                if (worker.status == com.pocket.dev.model.SubagentStatus.RUNNING ||
+                    worker.status == com.pocket.dev.model.SubagentStatus.QUEUED
+                ) worker.transitionTo(com.pocket.dev.model.SubagentStatus.STOPPED, now) else worker
+            },
+        )
+        preferences.saveTeams(_state.value.teams.map { if (it.id == teamId) stopped else it })
+        _state.update { state ->
+            state.copy(teams = state.teams.map { if (it.id == teamId) stopped else it })
+        }
+        stopTeamPolling()
+        viewModelScope.launch {
+            team.coordinatorSessionId?.let { jcodeRuntime.stopSession(it) }
+        }
+    }
+
+    fun deleteTeam(teamId: String) {
+        val team = _state.value.teams.firstOrNull { it.id == teamId }
+        val updated = _state.value.teams.filterNot { it.id == teamId }
+        preferences.saveTeams(updated)
+        _state.update { state ->
+            state.copy(
+                teams = updated,
+                activeTeamId = if (state.activeTeamId == teamId) updated.firstOrNull()?.id else state.activeTeamId,
+            )
+        }
+        if (updated.isEmpty()) stopTeamPolling()
+        viewModelScope.launch {
+            team?.coordinatorSessionId?.let { jcodeRuntime.stopSession(it) }
+        }
+    }
+
+    fun selectTeam(teamId: String) {
+        _state.update { it.copy(activeTeamId = teamId) }
+    }
+
+    /** Polls `swarm_status` while the Teams screen is open or a coordinator is running. */
+    fun refreshTeamStatuses() {
+        viewModelScope.launch {
+            val snapshot = _state.value.teams
+            val refreshed = snapshot.map { team ->
+                if (team.coordinatorSessionId.isNullOrBlank()) team else jcodeOrchestrator.pollTeam(team)
+            }
+            if (refreshed != snapshot) {
+                preferences.saveTeams(refreshed)
+                _state.update { it.copy(teams = refreshed) }
+            }
+        }
+    }
+
+    private fun startTeamPolling() {
+        if (teamPollJob?.isActive == true) return
+        teamPollJob = viewModelScope.launch {
+            while (true) {
+                delay(3_000)
+                val hasRunning = _state.value.teams.any { team ->
+                    !team.coordinatorSessionId.isNullOrBlank() &&
+                        team.subagents.any { worker ->
+                            worker.status == com.pocket.dev.model.SubagentStatus.RUNNING ||
+                                worker.status == com.pocket.dev.model.SubagentStatus.QUEUED
+                        }
+                }
+                if (!_state.value.teamsVisible && !hasRunning) break
+                refreshTeamStatuses()
+            }
+        }
+    }
+
+    private fun stopTeamPolling() {
+        teamPollJob?.cancel()
+        teamPollJob = null
+    }
+
+    private fun onJcodeRuntimeEvent(event: RuntimeEvent) {
+        // Coordinator output is debug/noise for the chat timeline; only terminal
+        // worker reports (handled by the orchestrator collector) and team status
+        // polling change UI state. Session end just refreshes once.
+        if (event is RuntimeEvent.SessionCompleted || event is RuntimeEvent.SessionFailed) {
+            refreshTeamStatuses()
         }
     }
 
@@ -5688,6 +5887,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         taskFinishedAtMillis = finishedAt,
                         currentTaskRequest = null,
                     )
+                }
+                is RuntimeEvent.TeamWorkerReport -> {
+                    // Worker reports also arrive through the chat runtime; the dedicated
+                    // collector above owns team state, so this branch only keeps the
+                    // sealed when exhaustive without touching the chat timeline.
+                    current.copy(teamReports = (current.teamReports + event).takeLast(50))
                 }
                 is RuntimeEvent.SessionFailed -> {
                     val finishedAt = System.currentTimeMillis()

@@ -23,6 +23,8 @@ enum class AgentAdapter(val id: String) {
     ANTIGRAVITY("antigravity"),
     /** Any CLI that is driven with a prompt and streams plain text. Not implemented yet. */
     GENERIC_CLI("generic-cli"),
+    /** JCode: driven only by the Teams coordinator bridge, not as a standalone chat agent. */
+    JCODE("jcode"),
     ;
 
     companion object {
@@ -53,7 +55,7 @@ data class AgentDefinition(
         get() = when (adapter) {
             AgentAdapter.CLAUDE -> AgentKind.CLAUDE_CODE
             AgentAdapter.ANTIGRAVITY -> AgentKind.ANTIGRAVITY
-            AgentAdapter.GENERIC_CLI -> null
+            AgentAdapter.GENERIC_CLI, AgentAdapter.JCODE -> null
         }
 }
 
