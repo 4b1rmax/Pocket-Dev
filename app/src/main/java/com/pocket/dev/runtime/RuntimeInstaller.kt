@@ -189,26 +189,46 @@ class RuntimeInstaller(private val context: Context) {
             rootfsMarker.readTextOrNull() != ROOTFS_VERSION
         ) {
             onProgress(RuntimeInstallProgress(str(R.string.rt_install_preparing_runtime), 0.03f))
-            val archive = obtainRuntimeBundle(
-                CORE_BUNDLE,
-                preferEmbedded = BuildConfig.OFFLINE_RUNTIME_BUNDLES,
-                from = 0.03f,
-                to = 0.25f,
-                onProgress,
-            )
-            onProgress(RuntimeInstallProgress(str(R.string.rt_install_unpacking_core), 0.28f))
+            // User-provided sandbox rootfs (Download/sandbox/sandbox.tar.gz) wins
+            // over the downloadable core bundle when present and readable. The
+            // user's file is only read, never modified or deleted.
+            val localSandbox = findLocalSandbox()
             staging.deleteRecursively()
             staging.mkdirs()
-            extractZstdTar(archive, staging)
-            stripMacosMetadataArtifacts(staging)
-            RootfsRepair.activate(
-                rootfs = rootfs,
-                staging = staging,
-                backup = repairBackup,
-                validate = ::isValidCoreRootfs,
-            )
-            writeResolver()
-            archive.delete()
+            if (localSandbox != null) {
+                onProgress(RuntimeInstallProgress(str(R.string.rt_install_unpacking_core), 0.28f))
+                extractGzipTar(localSandbox, staging)
+                stripMacosMetadataArtifacts(staging)
+                // The sandbox image has no Pocket marker; stamp it so the normal
+                // validation below accepts this rootfs as the core runtime.
+                File(staging, ".pocket-rootfs-version").writeText(ROOTFS_VERSION)
+                RootfsRepair.activate(
+                    rootfs = rootfs,
+                    staging = staging,
+                    backup = repairBackup,
+                    validate = ::isValidCoreRootfs,
+                )
+                writeResolver()
+            } else {
+                val archive = obtainRuntimeBundle(
+                    CORE_BUNDLE,
+                    preferEmbedded = BuildConfig.OFFLINE_RUNTIME_BUNDLES,
+                    from = 0.03f,
+                    to = 0.25f,
+                    onProgress,
+                )
+                onProgress(RuntimeInstallProgress(str(R.string.rt_install_unpacking_core), 0.28f))
+                extractZstdTar(archive, staging)
+                stripMacosMetadataArtifacts(staging)
+                RootfsRepair.activate(
+                    rootfs = rootfs,
+                    staging = staging,
+                    backup = repairBackup,
+                    validate = ::isValidCoreRootfs,
+                )
+                writeResolver()
+                archive.delete()
+            }
         }
 
         check(ensureRootfsCompatibilityLinks()) { "Core runtime has an invalid Linux filesystem layout" }
@@ -858,6 +878,18 @@ class RuntimeInstaller(private val context: Context) {
             android.util.Log.i("RuntimeInstaller", "Stripped $removed macOS metadata artifacts")
         }
     }
+
+    /**
+     * The user's own sandbox rootfs (`Download/sandbox/sandbox.tar.gz`) when it
+     * exists and is readable. Returns null (→ downloadable core bundle) when the
+     * file is absent or storage access was not granted.
+     */
+    private fun findLocalSandbox(): File? = runCatching {
+        @Suppress("DEPRECATION")
+        findLocalSandboxIn(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+        )
+    }.getOrNull()?.takeIf { it.canRead() }
 
     private suspend fun obtainRuntimeBundle(
         bundle: RuntimeBundle,
@@ -1699,11 +1731,15 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
         }
     }
 
-    private fun extractZstdTar(archive: File, destination: File) {
+    private fun extractZstdTar(archive: File, destination: File) =
+        extractTarEntries(ZstdCompressorInputStream(BufferedInputStream(archive.inputStream())), destination)
+
+    private fun extractGzipTar(archive: File, destination: File) =
+        extractTarEntries(GzipCompressorInputStream(BufferedInputStream(archive.inputStream())), destination)
+
+    private fun extractTarEntries(input: java.io.InputStream, destination: File) {
         val deferredLinks = mutableListOf<Pair<File, File>>()
-        TarArchiveInputStream(
-            ZstdCompressorInputStream(BufferedInputStream(archive.inputStream())),
-        ).use { tar ->
+        TarArchiveInputStream(input).use { tar ->
             var entry: TarArchiveEntry? = tar.nextEntry
             while (entry != null) {
                 val cleanName = entry.name.removePrefix("./")
@@ -1950,3 +1986,16 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
         private val ANSI_ESCAPE = Regex("\\u001B(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\u0007]*(?:\\u0007|\\u001B\\\\))")
     }
 }
+
+/**
+ * Candidate locations for the user-provided sandbox rootfs tarball, in priority
+ * order. Pure path logic so it is unit-testable without Android storage APIs.
+ */
+internal fun sandboxArchiveCandidates(downloadsDir: File): List<File> = listOf(
+    File(downloadsDir, "sandbox/sandbox.tar.gz"),
+    File(downloadsDir, "sandbox.tar.gz"),
+)
+
+/** First existing, non-empty sandbox archive under [downloadsDir], or null. */
+internal fun findLocalSandboxIn(downloadsDir: File): File? =
+    sandboxArchiveCandidates(downloadsDir).firstOrNull { it.isFile && it.length() > 0L }
