@@ -296,6 +296,7 @@ private object AnimeStudioScreenKey
 private enum class WorkspaceTab(@StringRes val labelRes: Int, val icon: ImageVector) {
     CHAT(R.string.tab_chat, Icons.Default.AutoAwesome),
     FILES(R.string.tab_files, Icons.Default.Folder),
+    IDE(R.string.tab_ide, Icons.Default.Code),
     TERMINAL(R.string.tab_terminal, Icons.Default.Terminal),
     CHANGES(R.string.tab_changes, Icons.Default.Code),
     PREVIEW(R.string.tab_preview, Icons.Default.Preview),
@@ -3691,6 +3692,13 @@ private fun WorkspaceScreen(
                     ready = state.previewReady,
                     url = state.previewUrl,
                     entryFile = state.previewEntryFile,
+                )
+                WorkspaceTab.IDE -> IdeScreen(
+                    state = state,
+                    onRunCommand = { command ->
+                        onTerminalRun(command)
+                        selectedTab = WorkspaceTab.TERMINAL
+                    },
                 )
             }
         }

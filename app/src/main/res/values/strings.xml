@@ -82,6 +82,13 @@
     <!-- Workspace Tabs -->
     <string name="tab_chat">Chat</string>
     <string name="tab_files">Files</string>
+    <string name="tab_ide">IDE</string>
+    <string name="ide_run">Run</string>
+    <string name="ide_save">Save</string>
+    <string name="ide_saved">Saved.</string>
+    <string name="ide_open_file">Open file</string>
+    <string name="ide_no_files">No source files yet. Ask the agent to create one, then it appears here.</string>
+    <string name="ide_no_runnable_hint">This file type needs compiling first — use the Terminal tab.</string>
     <string name="tab_terminal">Terminal</string>
     <string name="tab_changes">Changes</string>
     <string name="tab_preview">Preview</string>
