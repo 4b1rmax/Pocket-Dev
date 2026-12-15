@@ -1,0 +1,119 @@
+name: FreeLLMAPI Bundle
+
+# Builds a stock (unmodified) FreeLLMAPI server bundle for the Pocket Dev
+# sandbox: esbuild single-file server + arm64 native deps (better-sqlite3,
+# sharp), packed as tar.zst and uploaded to the existing runtime release.
+# Run manually (workflow_dispatch) when bumping the pinned upstream commit.
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_sha:
+        description: 'tashfeenahmed/freellmapi commit SHA to build'
+        required: true
+        default: '3251ddd19b5a2b23d3cf9c321bb844290116384e'
+      bundle_version:
+        description: 'Bundle version suffix (e.g. 2026.12.1)'
+        required: true
+        default: '2026.12.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-bundle:
+    name: Build FreeLLMAPI arm64 bundle
+    # arm64 runner so npm installs arm64 prebuilds (better-sqlite3, sharp)
+    # that actually run inside the phone sandbox (linux-arm64 glibc).
+    runs-on: ubuntu-24.04-arm64
+    timeout-minutes: 45
+
+    env:
+      UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+      BUNDLE_VERSION: ${{ inputs.bundle_version }}
+      BUNDLE_FILE: freellmapi-server-arm64-${{ inputs.bundle_version }}.tar.zst
+
+    steps:
+      - name: Clone FreeLLMAPI at pinned commit (stock, unmodified)
+        run: |
+          git clone https://github.com/tashfeenahmed/freellmapi.git upstream
+          git -C upstream checkout "$UPSTREAM_SHA"
+          git -C upstream rev-parse HEAD
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        working-directory: upstream
+        run: npm ci --no-audit --no-fund
+
+      - name: Bundle server with esbuild (sharp/better-sqlite3 stay external)
+        working-directory: upstream
+        run: |
+          mkdir -p ../staging
+          npx --yes esbuild@0.25.0 server/src/index.ts \
+            --bundle --platform=node --format=esm --target=node20 \
+            --external:better-sqlite3 --external:sharp \
+            --banner:js="import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" \
+            --outfile=../staging/server.mjs
+          ls -lh ../staging/server.mjs
+          head -c 400 ../staging/server.mjs; echo
+
+      - name: Install arm64 native deps into staging
+        working-directory: staging
+        run: |
+          cat > package.json <<'JSON'
+          {
+            "name": "pocketdev-freellmapi-server",
+            "private": true,
+            "type": "module",
+            "dependencies": {
+              "better-sqlite3": "^12.10.0",
+              "sharp": "^0.35.5"
+            }
+          }
+          JSON
+          npm install --omit=dev --no-audit --no-fund
+          node -e "const D=require('better-sqlite3'); const db=new D(':memory:'); db.exec('create table t(x)'); console.log('better-sqlite3 OK')"
+          node -e "require('sharp'); console.log('sharp OK')"
+          du -sh .
+
+      - name: Pack tar.zst and record checksum
+        run: |
+          sudo apt-get update -y >/dev/null && sudo apt-get install -y zstd >/dev/null
+          tar -I zstd -cf "$BUNDLE_FILE" -C staging .
+          ls -lh "$BUNDLE_FILE"
+          sha256sum "$BUNDLE_FILE" | tee "$BUNDLE_FILE.sha256"
+          echo "BUNDLE_SHA256=$(cut -d' ' -f1 "$BUNDLE_FILE.sha256")" >> "$GITHUB_ENV"
+          echo "BUNDLE_BYTES=$(stat -c%s "$BUNDLE_FILE")" >> "$GITHUB_ENV"
+          cat "$BUNDLE_FILE.sha256"
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: freellmapi-server-bundle
+          path: ${{ env.BUNDLE_FILE }}
+          retention-days: 30
+
+      - name: Upload to runtime release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload runtime-2026.09.4 "$BUNDLE_FILE" --clobber \
+            --repo "$GITHUB_REPOSITORY"
+          echo "Uploaded $BUNDLE_FILE"
+          echo "SHA256=$BUNDLE_SHA256 BYTES=$BUNDLE_BYTES"
+
+      - name: Print bundle coordinates for app integration
+        run: |
+          echo "::notice::BUNDLE_FILE=$BUNDLE_FILE"
+          echo "::notice::SHA256=$BUNDLE_SHA256"
+          echo "::notice::BYTES=$BUNDLE_BYTES"
+          {
+            echo "### FreeLLMAPI bundle"
+            echo "- file: \`$BUNDLE_FILE\`"
+            echo "- sha256: \`$BUNDLE_SHA256\`"
+            echo "- bytes: $BUNDLE_BYTES"
+          } >> "$GITHUB_STEP_SUMMARY"
