@@ -150,6 +150,7 @@ fun SettingsScreen(
     onBackupOpened: () -> Unit = {},
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
+    onOpenFreeLlmDashboard: () -> Unit = {},
     // Task 8: unlimited provider profiles (optional so previews/tests stay source-compatible)
     onAddProviderProfile: (ProviderProfile) -> Unit = {},
     onUpdateProviderProfile: (ProviderProfile) -> Unit = {},
@@ -271,6 +272,16 @@ fun SettingsScreen(
                     icon = Icons.Default.Link,
                     expanded = false,
                     onClick = onOpenMcpServers,
+                    opensScreen = true,
+                ) {}
+            }
+            item {
+                SettingsAccordion(
+                    title = stringResource(R.string.freellm_settings_entry),
+                    subtitle = stringResource(R.string.freellm_settings_summary),
+                    icon = Icons.Default.Language,
+                    expanded = false,
+                    onClick = onOpenFreeLlmDashboard,
                     opensScreen = true,
                 ) {}
             }

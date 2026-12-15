@@ -316,6 +316,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     val navigationState = rememberSaveableStateHolder()
     var showSkills by rememberSaveable { mutableStateOf(false) }
     var showMcpServers by rememberSaveable { mutableStateOf(false) }
+    var showFreeLlmDashboard by rememberSaveable { mutableStateOf(false) }
     val activeProjectId = state.activeProject?.id
     var draftSkill by rememberSaveable(activeProjectId, state.activeChatId) { mutableStateOf<String?>(null) }
     when {
@@ -379,6 +380,16 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
             projectId = activeProjectId,
             onBack = { showSkills = false },
             onSkillUninstalled = { name -> if (draftSkill == name) draftSkill = null },
+        )
+        showFreeLlmDashboard -> FreeLlmDashboardScreen(
+            onBack = { showFreeLlmDashboard = false },
+            onSaveUnifiedKey = { key ->
+                val profile = state.providerProfiles.firstOrNull { it.kind == ProviderKind.FREELLMAPI }
+                    ?: ProviderProfile(ProviderKind.FREELLMAPI)
+                viewModel.updateProvider(profile, key)
+                com.pocket.dev.freellmapi.FreeLlmServerManager(context).setEnabled(true)
+                com.pocket.dev.freellmapi.FreeLlmService.start(context)
+            },
         )
         state.readOnlyProject != null -> ReadOnlyProjectScreen(
             state = state,
@@ -464,6 +475,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 state, viewModel, projectsListState,
                 onOpenSkills = { showSkills = true },
                 onOpenMcpServers = { showMcpServers = true },
+                onOpenFreeLlmDashboard = { showFreeLlmDashboard = true },
             )
         }
     }
@@ -1080,6 +1092,7 @@ private fun RootScreenHost(
     projectsListState: LazyListState,
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
+    onOpenFreeLlmDashboard: () -> Unit = {},
 ) {
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
     var animeStudioProject by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1215,6 +1228,7 @@ private fun RootScreenHost(
                     RootScreen.SETTINGS -> SettingsScreen(
                         state = state,
                         onBack = { screen = RootScreen.PROJECTS },
+                        onOpenFreeLlmDashboard = onOpenFreeLlmDashboard,
                         onOpenSkills = onOpenSkills,
                         onOpenMcpServers = onOpenMcpServers,
                         showBackupDot = !state.backupFeatureSeen,
