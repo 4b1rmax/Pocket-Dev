@@ -149,9 +149,9 @@ data class HyperframesBlock(
 )
 
 /**
- * Parses `docs/catalog/blocks/*.mdx` frontmatter (title/description) plus the
- * embedded html composition block so the panel can list blocks. Pure string
- * work, unit-testable with fixtures.
+ * Parses the catalog mdx frontmatter (title/description) plus the embedded
+ * html composition block so the panel can list blocks. Pure string work,
+ * unit-testable with fixtures.
  */
 object HyperframesCatalogParser {
 
