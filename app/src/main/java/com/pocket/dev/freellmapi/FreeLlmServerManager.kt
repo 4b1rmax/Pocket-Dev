@@ -280,9 +280,9 @@ class FreeLlmServerManager(private val context: Context) {
         const val BUNDLE_VERSION = "2026.12.1"
         const val BUNDLE_FILE = "freellmapi-server-arm64-$BUNDLE_VERSION.tar.zst"
 
-        // Filled in once the bundle workflow publishes the first build
-        // (blank = skip verification until then).
-        const val BUNDLE_SHA256 = ""
+        // SHA-256 of freellmapi-server-arm64-$BUNDLE_VERSION.tar.zst as published
+        // by .github/workflows/freellmapi-bundle.yml (17309164 bytes).
+        const val BUNDLE_SHA256 = "012773794de3e6bf6655566545c1ae86de0949f59dbd977130ed33463de09f99"
 
         private const val PREFS = "freellmapi_server"
         private const val KEY_ENABLED = "enabled"
