@@ -85,12 +85,24 @@ class JcodeTeamOrchestrator(
         appendLine("Do not report the goal complete until every worker has reported back.")
     }
 
-    /** Merges freshly parsed members into the stored subagents, creating rows as JCode spawns them. */
+    /**
+     * Merges freshly parsed members into the stored subagents. Stored rows start with
+     * placeholder names ("Worker 1"…) and random ids, so before JCode reports back a
+     * still-queued row binds positionally to the next unclaimed member and adopts its
+     * session id + friendly name; after that, matching is by id/name.
+     */
     fun mergeMembers(team: Team, members: List<TeamSubagent>, nowMillis: Long): Team {
         if (members.isEmpty()) return team
+        val unclaimed = members.toMutableList()
         val merged = team.subagents.map { existing ->
-            val match = members.firstOrNull { it.id == existing.id }
-                ?: members.firstOrNull { it.name == existing.name }
+            val exact = unclaimed.firstOrNull { it.id == existing.id }
+                ?: unclaimed.firstOrNull { it.name == existing.name }
+            val match = exact ?: if (existing.status == SubagentStatus.QUEUED && existing.startedAtMillis == 0L) {
+                unclaimed.firstOrNull()
+            } else {
+                null
+            }
+            if (match != null) unclaimed.remove(match)
             if (match == null) {
                 existing
             } else {
@@ -114,10 +126,7 @@ class JcodeTeamOrchestrator(
                 )
             }
         }
-        val knownIds = merged.map { it.id }.toSet()
-        val knownNames = merged.map { it.name }.toSet()
-        val extra = members.filter { it.id !in knownIds && it.name !in knownNames }
-        return team.copy(subagents = merged + extra)
+        return team.copy(subagents = merged + unclaimed)
     }
 
     suspend fun pollTeam(team: Team, nowMillis: Long = System.currentTimeMillis()): Team = withContext(Dispatchers.IO) {
