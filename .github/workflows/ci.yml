@@ -85,6 +85,21 @@ jobs:
           path: app/build/outputs/apk/online/debug/*.apk
           retention-days: 7
 
+      # Release is built unsigned here so R8/minify breakage fails CI on the
+      # push that introduces it, not months later at tag time. APK is small
+      # (< 25 MB target) thanks to minify + shrinkResources.
+      - name: Assemble Release APK (Online, unsigned)
+        run: ./gradlew assembleOnlineRelease --no-daemon --stacktrace
+
+      - name: Upload Release APK (unsigned, verification)
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: mobile-harness-release-apk
+          path: app/build/outputs/apk/online/release/*.apk
+          retention-days: 7
+          if-no-files-found: ignore
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
