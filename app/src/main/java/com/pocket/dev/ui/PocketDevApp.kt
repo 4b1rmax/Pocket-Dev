@@ -632,7 +632,7 @@ private fun stackDownloadLabel(stack: DevStack): String = when {
 }
 
 @Composable
-private fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind): String {
+internal fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind): String {
     if (BuildConfig.OFFLINE_RUNTIME_BUNDLES) return stringResource(R.string.ws_bundles_included_offline)
     val total = CORE_RUNTIME_DOWNLOAD_MB +
         when (agent) {
@@ -653,7 +653,7 @@ private fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind):
 }
 
 @Composable
-private fun DevStackChoiceRow(
+internal fun DevStackChoiceRow(
     stack: DevStack,
     selected: Boolean,
     locked: Boolean,
@@ -715,7 +715,7 @@ private fun DevStackChoiceRow(
 }
 
 @Composable
-private fun AgentChoiceRow(
+internal fun AgentChoiceRow(
     agent: AgentKind,
     title: String,
     subtitle: String,
@@ -847,7 +847,7 @@ private fun AgentSwitchSheet(
 
 
 @Composable
-private fun localizeRuntimeMessage(message: String): String {
+internal fun localizeRuntimeMessage(message: String): String {
     val trimmed = message.trim().removePrefix("• ").removePrefix("- ").removePrefix("$ ").trim()
     return when {
         trimmed.startsWith("Downloading ") && trimmed.endsWith(" bundle") -> {
@@ -1069,7 +1069,7 @@ private fun StartupErrorScreen(
     }
 }
 
-private fun formatMegabytes(bytes: Long): String = "%.1f MB".format(bytes / 1_048_576.0)
+internal fun formatMegabytes(bytes: Long): String = "%.1f MB".format(bytes / 1_048_576.0)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -6384,7 +6384,7 @@ private fun EmptyState(icon: ImageVector, title: String, body: String) {
 }
 
 @Composable
-private fun BrandMark(modifier: Modifier = Modifier, compact: Boolean = false) {
+internal fun BrandMark(modifier: Modifier = Modifier, compact: Boolean = false) {
     val size = if (compact) 32.dp else 50.dp
     val iconSize = if (compact) 17.dp else 24.dp
     val cornerRadius = if (compact) 9.dp else 14.dp
