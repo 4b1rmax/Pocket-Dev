@@ -144,3 +144,5 @@ jobs:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+# Re-register workflows after the repository rename.
