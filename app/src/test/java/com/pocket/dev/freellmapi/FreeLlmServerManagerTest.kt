@@ -41,6 +41,7 @@ class FreeLlmServerManagerTest {
         assertEquals("/opt/freellmapi/client", env["CLIENT_DIST"])
         val seeded = JSONObject(env["FREEAPI_CONFIG_JSON"].orEmpty())
         assertFalse(seeded.has("admin"))
-        assertEquals(8, seeded.getJSONArray("keys").length())
+        // 5 built-in keyless providers + 5 stock auto-default platforms pinned off.
+        assertEquals(10, seeded.getJSONArray("keys").length())
     }
 }
