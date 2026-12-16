@@ -359,6 +359,8 @@ data class AppUiState(
     val previewReady: Boolean = false,
     val previewUrl: String? = null,
     val previewEntryFile: String? = null,
+    /** Bumped when the agent finishes a turn or writes files, so Preview reloads. */
+    val previewReloadToken: Int = 0,
     val isRunning: Boolean = false,
     val queuedFollowUps: List<QueuedFollowUp> = emptyList(),
     val activeSessionId: String? = null,
@@ -6103,6 +6105,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (event is RuntimeEvent.FilesChanged) invalidateFolderMetadata(projectId, event.paths)
                 touchProject(projectId)
             }
+            // Plan Task 10: the preview reloads itself when the agent writes files
+            // or finishes a turn, without waiting for the file-signature poll.
+            _state.update { it.copy(previewReloadToken = it.previewReloadToken + 1) }
             refreshProjectFiles()
         }
         // Save every visible reasoning/tool transition, not only assistant text and

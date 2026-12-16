@@ -367,6 +367,12 @@
     <string name="freellm_add_failed">Could not add the key. Check the platform and key, then retry.</string>
     <string name="freellm_unreachable">Gateway is not reachable yet. Start it above, or check back in a few seconds.</string>
     <string name="freellm_retry">Retry</string>
+    <string name="freellm_usage">Usage</string>
+    <string name="freellm_usage_requests">Requests</string>
+    <string name="freellm_usage_success">Success</string>
+    <string name="freellm_usage_latency">Avg latency</string>
+    <string name="freellm_usage_tokens">Tokens · in %1$d · out %2$d</string>
+    <string name="freellm_usage_lifetime">Lifetime requests: %1$d</string>
     <string name="freellm_models_count">%1$d models</string>
     <string name="freellm_settings_entry">FreeLLMAPI gateway</string>
     <string name="freellm_settings_summary">Local gateway, provider keys and unified key</string>

@@ -30,6 +30,16 @@ data class FreeLlmPlatformOption(
     val kind: String = "chat",
 )
 
+/** Headline usage numbers from the stock server's `/api/analytics/summary`. */
+data class FreeLlmUsageSummary(
+    val totalRequests: Int,
+    val successRate: Double,
+    val totalInputTokens: Long,
+    val totalOutputTokens: Long,
+    val avgLatencyMs: Int,
+    val lifetimeTotalRequests: Long,
+)
+
 /**
  * Admin client for the in-sandbox FreeLLMAPI server (stock REST API under
  * /api). Session token is kept in the encrypted vault; when it expires the
@@ -104,6 +114,17 @@ class FreeLlmAdminClient(
             ?.optString("apiKey")?.takeIf(String::isNotBlank)
     }
 
+    /**
+     * Usage totals for the dashboard. `range` follows the stock server's
+     * accepted windows (24h / 7d / 30d / all); the default matches its own.
+     */
+    suspend fun usage(range: String = "7d"): FreeLlmUsageSummary? = withContext(Dispatchers.IO) {
+        val token = ensureSession() ?: return@withContext null
+        val body = request("GET", "/api/analytics/summary?range=$range", token = token)?.second
+            ?: return@withContext null
+        parseUsage(body)
+    }
+
     private fun request(
         method: String,
         path: String,
@@ -167,5 +188,15 @@ class FreeLlmAdminClient(
                 )
             }
         }
+
+        /** Parses `/api/analytics/summary` headline totals. */
+        internal fun parseUsage(body: JSONObject): FreeLlmUsageSummary = FreeLlmUsageSummary(
+            totalRequests = body.optInt("totalRequests"),
+            successRate = body.optDouble("successRate", 0.0),
+            totalInputTokens = body.optLong("totalInputTokens"),
+            totalOutputTokens = body.optLong("totalOutputTokens"),
+            avgLatencyMs = body.optInt("avgLatencyMs"),
+            lifetimeTotalRequests = body.optLong("lifetimeTotalRequests"),
+        )
     }
 }

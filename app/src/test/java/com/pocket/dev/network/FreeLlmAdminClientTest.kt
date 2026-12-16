@@ -42,4 +42,32 @@ class FreeLlmAdminClientTest {
         assertTrue(platforms[0].keyless)
         assertEquals("search", platforms[1].kind)
     }
+
+    @Test
+    fun parseUsage_mapsStockSummary() {
+        val body = JSONObject(
+            """
+            {"totalRequests":42,"successRate":97.6,"totalInputTokens":12000,
+             "totalOutputTokens":3400,"avgLatencyMs":820,
+             "p50LatencyMs":700,"p95LatencyMs":1900,"avgTtfbMs":310,
+             "estimatedCostSavings":0.87,"pinnedRequests":5,"pinHonoredRequests":4,
+             "firstRequestAt":1700000000,"lifetimeTotalRequests":1337}
+            """.trimIndent(),
+        )
+        val usage = FreeLlmAdminClient.parseUsage(body)
+        assertEquals(42, usage.totalRequests)
+        assertEquals(97.6, usage.successRate, 0.001)
+        assertEquals(12000L, usage.totalInputTokens)
+        assertEquals(3400L, usage.totalOutputTokens)
+        assertEquals(820, usage.avgLatencyMs)
+        assertEquals(1337L, usage.lifetimeTotalRequests)
+    }
+
+    @Test
+    fun parseUsage_emptyBodyFallsBackToZero() {
+        val usage = FreeLlmAdminClient.parseUsage(JSONObject("{}"))
+        assertEquals(0, usage.totalRequests)
+        assertEquals(0.0, usage.successRate, 0.001)
+        assertEquals(0L, usage.lifetimeTotalRequests)
+    }
 }

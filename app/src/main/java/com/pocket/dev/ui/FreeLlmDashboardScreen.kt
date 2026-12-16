@@ -71,6 +71,7 @@ import com.pocket.dev.freellmapi.FreeLlmService
 import com.pocket.dev.network.FreeLlmAdminClient
 import com.pocket.dev.network.FreeLlmKeyRow
 import com.pocket.dev.network.FreeLlmPlatformOption
+import com.pocket.dev.network.FreeLlmUsageSummary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -97,6 +98,7 @@ fun FreeLlmDashboardScreen(
     var keys by remember { mutableStateOf<List<FreeLlmKeyRow>>(emptyList()) }
     var platforms by remember { mutableStateOf<List<FreeLlmPlatformOption>>(emptyList()) }
     var unifiedKey by remember { mutableStateOf<String?>(null) }
+    var usage by remember { mutableStateOf<FreeLlmUsageSummary?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var showPassword by remember { mutableStateOf(false) }
     var unifiedSaved by remember { mutableStateOf(false) }
@@ -107,9 +109,11 @@ fun FreeLlmDashboardScreen(
             keys = client.listKeys()
             if (platforms.isEmpty()) platforms = client.listPlatforms()
             unifiedKey = client.unifiedKey()
+            usage = client.usage()
         } else {
             keys = emptyList()
             unifiedKey = null
+            usage = null
         }
         loading = false
     }
@@ -273,6 +277,51 @@ fun FreeLlmDashboardScreen(
                     }
                 }
 
+                usage?.let { summary ->
+                    item {
+                        DashboardCard {
+                            Text(
+                                stringResource(R.string.freellm_usage),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                UsageStat(
+                                    value = summary.totalRequests.toString(),
+                                    label = stringResource(R.string.freellm_usage_requests),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                UsageStat(
+                                    value = "${summary.successRate}%",
+                                    label = stringResource(R.string.freellm_usage_success),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                UsageStat(
+                                    value = "${summary.avgLatencyMs} ms",
+                                    label = stringResource(R.string.freellm_usage_latency),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                stringResource(
+                                    R.string.freellm_usage_tokens,
+                                    summary.totalInputTokens,
+                                    summary.totalOutputTokens,
+                                ),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                stringResource(R.string.freellm_usage_lifetime, summary.lifetimeTotalRequests),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 item {
                     Text(
                         stringResource(R.string.freellm_providers),
@@ -281,7 +330,6 @@ fun FreeLlmDashboardScreen(
                         modifier = Modifier.padding(start = 2.dp),
                     )
                 }
-
                 items(keys, key = { it.id }) { row ->
                     val platformName = platforms.firstOrNull { it.platform == row.platform }?.name ?: row.platform
                     val builtIn = row.platform in BUILT_IN_FREE_PLATFORMS
@@ -366,6 +414,14 @@ fun FreeLlmDashboardScreen(
 
 private fun maskUnifiedKey(key: String): String =
     if (key.length <= 14) "••••••••" else key.take(10) + "••••" + key.takeLast(4)
+
+@Composable
+private fun UsageStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 @Composable
 private fun DashboardCard(content: @Composable () -> Unit) {

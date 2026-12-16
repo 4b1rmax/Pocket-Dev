@@ -3692,6 +3692,7 @@ private fun WorkspaceScreen(
                     ready = state.previewReady,
                     url = state.previewUrl,
                     entryFile = state.previewEntryFile,
+                    reloadSignal = state.previewReloadToken,
                 )
                 WorkspaceTab.IDE -> IdeScreen(
                     state = state,
@@ -6171,7 +6172,7 @@ private fun DiffLineRow(line: DiffLine) {
 private enum class PreviewWidthMode { PHONE, FULL }
 
 @Composable
-private fun PreviewTab(ready: Boolean, url: String?, entryFile: String?) {
+private fun PreviewTab(ready: Boolean, url: String?, entryFile: String?, reloadSignal: Int = 0) {
     var widthMode by rememberSaveable { mutableStateOf(PreviewWidthMode.FULL) }
     var loading by remember { mutableStateOf(false) }
     var showErrorLog by remember { mutableStateOf(false) }
@@ -6186,6 +6187,13 @@ private fun PreviewTab(ready: Boolean, url: String?, entryFile: String?) {
         detected ?: entryFile?.takeIf { it.isNotBlank() }?.let { "file://$it" }
     }
     val canOpenExternally = targetUrl?.startsWith("http") == true
+
+    // Plan Task 10 Step 2: an agent turn finishing (or writing files) bumps the
+    // signal and reloads immediately, so dev-server previews update too — the
+    // file-signature poll below only covers file:// entries on disk.
+    LaunchedEffect(reloadSignal) {
+        if (reloadSignal > 0) reloadToken += 1
+    }
 
     // Auto-refresh: when the agent rewrites the preview entry file or its
     // sibling web assets, reload without asking the user to tap Refresh.
