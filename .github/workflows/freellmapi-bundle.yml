@@ -13,9 +13,9 @@ on:
         required: true
         default: '3251ddd19b5a2b23d3cf9c321bb844290116384e'
       bundle_version:
-        description: 'Bundle version suffix (e.g. 2026.12.1)'
+        description: 'Bundle version suffix (e.g. 2026.12.2)'
         required: true
-        default: '2026.12.1'
+        default: '2026.12.2'
 
 permissions:
   contents: write
@@ -61,6 +61,20 @@ jobs:
             --outfile=../staging/server.mjs
           ls -lh ../staging/server.mjs
           head -c 400 ../staging/server.mjs; echo
+
+      - name: Build stock dashboard client
+        working-directory: upstream
+        run: |
+          npm run build -w client
+          test -f client/dist/index.html
+          du -sh client/dist
+
+      - name: Copy stock dashboard into staging
+        run: |
+          mkdir -p staging/client
+          cp -r upstream/client/dist/. staging/client/
+          test -f staging/client/index.html
+          ls -lh staging/client | head
 
       - name: Install arm64 native deps into staging
         working-directory: staging
