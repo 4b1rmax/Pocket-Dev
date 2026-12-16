@@ -213,7 +213,7 @@ object HyperframesBundle {
      * Extracts a Hyperframes zip (bundled or user-imported) into [rootDir],
      * preserving relative files (scripts/libs) and flattening composition HTML
      * to `<rootDir>/<id>.html` for both flat bundles and upstream
-     * `docs/catalog/blocks/*.mdx` layouts where the HTML is fenced inside MDX.
+     * `docs/catalog/blocks` MDX layouts where the HTML is fenced inside MDX.
      */
     fun extractToDirectory(zipBytes: ByteArray, rootDir: File): Boolean {
         val canonicalRoot = rootDir.canonicalPath + File.separator
