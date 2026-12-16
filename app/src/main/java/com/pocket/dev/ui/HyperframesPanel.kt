@@ -1,6 +1,11 @@
 package com.pocket.dev.ui
 
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,37 +57,57 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.pocket.dev.R
 import com.pocket.dev.model.HyperframesBlock
+import com.pocket.dev.model.HyperframesBundle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.zip.ZipInputStream
 
 /**
- * Task 10 Hyperframes studio: lists the trimmed bundled catalog and renders a
- * chosen block in a WebView (1920×1080 compositions scaled to fit).
+ * Task 10 Hyperframes studio: lists the bundled (or user-imported) catalog
+ * blocks and renders a chosen block's 1920×1080 composition in a WebView
+ * (WebGL + autoplay enabled, scaled to fit the phone preview).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HyperframesPanelScreen(
     blocks: List<HyperframesBlock>,
     selected: HyperframesBlock?,
+    imported: Boolean,
     onBack: () -> Unit,
     onSelect: (HyperframesBlock) -> Unit,
+    onImportZip: (android.net.Uri) -> Unit,
+    onUseBundled: () -> Unit,
 ) {
     HandleSystemBack { onBack() }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onImportZip(uri)
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 8.dp),
                 title = {
                     Text(
-                        stringResource(if (selected == null) R.string.hyperframes_title else R.string.hyperframes_title),
+                        stringResource(R.string.hyperframes_title),
                         fontWeight = FontWeight.Bold,
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+                actions = {
+                    if (imported) {
+                        TextButton(onClick = onUseBundled) {
+                            Text(
+                                stringResource(R.string.hyperframes_use_bundled),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    IconButton(onClick = { importLauncher.launch("*/*") }) {
+                        Icon(Icons.Default.Upload, contentDescription = stringResource(R.string.hyperframes_import))
                     }
                 },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
@@ -93,7 +118,9 @@ fun HyperframesPanelScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Text(
-                stringResource(R.string.hyperframes_subtitle),
+                stringResource(
+                    if (imported) R.string.hyperframes_imported_subtitle else R.string.hyperframes_subtitle,
+                ),
                 modifier = Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -152,24 +179,24 @@ fun HyperframesPanelScreen(
                     }
                 }
             } else {
-                HyperframesBlockPreview(block = selected)
+                HyperframesBlockPreview(block = selected, imported = imported)
             }
         }
     }
 }
 
 @Composable
-private fun HyperframesBlockPreview(block: HyperframesBlock) {
+private fun HyperframesBlockPreview(block: HyperframesBlock, imported: Boolean) {
     val context = LocalContext.current
-    var reloadToken by remember(block.id) { mutableIntStateOf(0) }
+    var reloadToken by remember(block.id, imported) { mutableIntStateOf(0) }
+    var entryFile by remember(block.id, imported) { mutableStateOf<File?>(null) }
+    var entryLoading by remember(block.id, imported) { mutableStateOf(true) }
     // Extract the bundle once to filesDir so relative scripts (lib/gsap.min.js)
     // resolve from a real file:// base URL.
-    var entryFile by remember(block.id) { mutableStateOf<File?>(null) }
-    var entryLoading by remember(block.id) { mutableStateOf(true) }
-    LaunchedEffect(block.id, reloadToken) {
+    LaunchedEffect(block.id, imported) {
         entryLoading = true
         entryFile = withContext(Dispatchers.IO) {
-            extractBundledBlock(context.applicationContext, block)
+            extractBlock(context.applicationContext, block, imported)
         }
         entryLoading = false
     }
@@ -208,6 +235,8 @@ private fun HyperframesBlockPreview(block: HyperframesBlock) {
                 )
             }
             else -> {
+                val file = entryFile!!
+                val viewKey = "${block.id}:${if (imported) "imported" else "bundled"}:$reloadToken"
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
@@ -219,8 +248,25 @@ private fun HyperframesBlockPreview(block: HyperframesBlock) {
                             settings.allowFileAccessFromFileURLs = true
                             @Suppress("DEPRECATION")
                             settings.allowUniversalAccessFromFileURLs = true
+                            // Hyperframes compositions autoplay and may use WebGL.
                             settings.mediaPlaybackRequiresUserGesture = false
-                            loadUrl("file://" + entryFile!!.absolutePath)
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            // 1920×1080 compositions: lay out at their viewport width
+                            // and scale down to fit the phone preview.
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                            webViewClient = WebViewClient()
+                            webChromeClient = WebChromeClient()
+                            tag = viewKey
+                            loadUrl("file://" + file.absolutePath)
+                        }
+                    },
+                    update = { view ->
+                        if (view.tag != viewKey) {
+                            view.tag = viewKey
+                            view.loadUrl("file://" + file.absolutePath)
                         }
                     },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -230,31 +276,16 @@ private fun HyperframesBlockPreview(block: HyperframesBlock) {
     }
 }
 
-/** Extracts the bundled zip to filesDir/hyperframes/ and returns the block's HTML file. */
-private fun extractBundledBlock(context: android.content.Context, block: HyperframesBlock): File? {
-    val root = File(context.filesDir, "hyperframes")
-    val target = File(root, block.htmlFile)
-    if (target.isFile) return target
-    val bytes = runCatching { context.assets.open("hyperframes.zip").use { it.readBytes() } }.getOrNull()
-        ?: return null
-    return runCatching {
-        ZipInputStream(bytes.inputStream()).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                // Guard against path traversal in the bundled entries.
-                val outFile = File(root, entry.name)
-                val canonicalRoot = root.canonicalPath
-                if (outFile.canonicalPath.startsWith(canonicalRoot)) {
-                    if (entry.isDirectory) {
-                        outFile.mkdirs()
-                    } else {
-                        outFile.parentFile?.mkdirs()
-                        outFile.outputStream().use { out -> zip.copyTo(out) }
-                    }
-                }
-                entry = zip.nextEntry
-            }
+/** Extracts the bundled or imported zip to filesDir and returns the block's HTML file. */
+private fun extractBlock(context: android.content.Context, block: HyperframesBlock, imported: Boolean): File? {
+    val root = File(context.filesDir, if (imported) "hyperframes/imported" else "hyperframes/bundled")
+    val zipBytes = runCatching {
+        if (imported) {
+            File(context.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME).inputStream().use { it.readBytes() }
+        } else {
+            context.assets.open(HyperframesBundle.BUNDLED_ASSET).use { it.readBytes() }
         }
-        if (target.isFile) target else null
-    }.getOrNull()
+    }.getOrNull() ?: return null
+    if (!HyperframesBundle.extractToDirectory(zipBytes, root)) return null
+    return File(root, block.htmlFile).takeIf { it.isFile }
 }

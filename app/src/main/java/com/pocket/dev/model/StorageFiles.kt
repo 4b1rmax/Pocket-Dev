@@ -185,6 +185,9 @@ object HyperframesCatalogParser {
 /** Loads the bundled `assets/hyperframes.zip` produced at build time. */
 object HyperframesBundle {
 
+    const val BUNDLED_ASSET = "hyperframes.zip"
+    const val IMPORTED_ZIP_NAME = "hyperframes-import.zip"
+
     fun loadFromZip(zipBytes: ByteArray): List<HyperframesBlock> {
         val blocks = mutableListOf<HyperframesBlock>()
         runCatching {
@@ -205,4 +208,63 @@ object HyperframesBundle {
 
     private fun parseMdxSafe(fileName: String, mdx: String): HyperframesBlock? =
         HyperframesCatalogParser.parseMdx(fileName, mdx)
+
+    /**
+     * Extracts a Hyperframes zip (bundled or user-imported) into [rootDir],
+     * preserving relative files (scripts/libs) and flattening composition HTML
+     * to `<rootDir>/<id>.html` for both flat bundles and upstream
+     * `docs/catalog/blocks/*.mdx` layouts where the HTML is fenced inside MDX.
+     */
+    fun extractToDirectory(zipBytes: ByteArray, rootDir: File): Boolean {
+        val canonicalRoot = rootDir.canonicalPath + File.separator
+        fun safeTarget(relative: String): File? {
+            val out = File(rootDir, relative)
+            return out.takeIf { it.canonicalPath.startsWith(canonicalRoot) }
+        }
+        return runCatching {
+            rootDir.mkdirs()
+            val htmlFromMdx = mutableMapOf<String, String>()
+            val presentHtml = mutableSetOf<String>()
+            ZipInputStream(zipBytes.inputStream()).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        val name = entry.name.replace('\\', '/')
+                        val fileName = File(name).name
+                        val bytes = zip.readBytes()
+                        val out = safeTarget(name)
+                        if (out != null) {
+                            out.parentFile?.mkdirs()
+                            out.writeBytes(bytes)
+                        }
+                        when {
+                            name.endsWith(".html", ignoreCase = true) -> {
+                                presentHtml += fileName.lowercase(Locale.US)
+                                safeTarget(fileName)?.let { flat ->
+                                    flat.parentFile?.mkdirs()
+                                    flat.writeBytes(bytes)
+                                }
+                            }
+                            name.endsWith(".mdx", ignoreCase = true) -> {
+                                val id = fileName.substringBeforeLast('.')
+                                HyperframesCatalogParser.extractHtml(bytes.toString(Charsets.UTF_8))?.let {
+                                    htmlFromMdx[id] = it
+                                }
+                            }
+                        }
+                    }
+                    entry = zip.nextEntry
+                }
+            }
+            htmlFromMdx.forEach { (id, html) ->
+                if ("$id.html".lowercase(Locale.US) !in presentHtml) {
+                    safeTarget("$id.html")?.let { target ->
+                        target.parentFile?.mkdirs()
+                        target.writeText(html, Charsets.UTF_8)
+                    }
+                }
+            }
+            rootDir.listFiles()?.isNotEmpty() == true
+        }.getOrDefault(false)
+    }
 }

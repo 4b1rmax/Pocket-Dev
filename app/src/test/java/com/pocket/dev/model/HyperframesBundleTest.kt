@@ -1,9 +1,13 @@
 package com.pocket.dev.model
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Guards the bundled `assets/hyperframes.zip`: present, small, trimmed,
@@ -52,5 +56,41 @@ class HyperframesBundleTest {
         assertTrue("lib/gsap.min.js missing", "gsap.min.js" in names)
         assertFalse("bundle must not contain videos/fonts",
             names.any { it.endsWith(".mp4") || it.endsWith(".woff2") || it.endsWith(".ttf") })
+    }
+
+    @Test
+    fun importedZipExtractsNestedMdxHtmlAndBlocksTraversal() {
+        val mdx = "---\ntitle: \"Aurora\"\ndescription: \"Night sky.\"\n---\n\n" +
+            "```html aurora.html\n<!doctype html><html><body>Aurora</body></html>\n```\n"
+        val zip = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z ->
+                z.putNextEntry(ZipEntry("docs/catalog/blocks/aurora.mdx"))
+                z.write(mdx.toByteArray(Charsets.UTF_8))
+                z.closeEntry()
+                z.putNextEntry(ZipEntry("lib/gsap.min.js"))
+                z.write("window.gsap = {};".toByteArray(Charsets.UTF_8))
+                z.closeEntry()
+                z.putNextEntry(ZipEntry("../escape.txt"))
+                z.write("no".toByteArray(Charsets.UTF_8))
+                z.closeEntry()
+            }
+        }.toByteArray()
+
+        val blocks = HyperframesBundle.loadFromZip(zip)
+        assertEquals(1, blocks.size)
+        assertEquals("aurora", blocks[0].id)
+        assertEquals("aurora.html", blocks[0].htmlFile)
+
+        val dir = File(System.getProperty("java.io.tmpdir"), "hf-extract-${System.nanoTime()}")
+        try {
+            assertTrue(HyperframesBundle.extractToDirectory(zip, dir))
+            val html = File(dir, "aurora.html")
+            assertTrue("nested mdx HTML not extracted", html.isFile)
+            assertTrue(html.readText().contains("Aurora"))
+            assertTrue("zip lib/ not preserved", File(dir, "lib/gsap.min.js").isFile)
+            assertFalse("path traversal escaped root", File(dir.parentFile, "escape.txt").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

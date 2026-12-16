@@ -55,11 +55,16 @@
     <string name="documents_home_card_desc">Read documents in-app</string>
     <string name="hyperframes_title">Hyperframes</string>
     <string name="hyperframes_subtitle">Bundled HTML motion blocks — tap one to preview.</string>
+    <string name="hyperframes_imported_subtitle">Imported HTML motion blocks — tap one to preview.</string>
     <string name="hyperframes_home_card_title">Hyperframes</string>
     <string name="hyperframes_home_card_desc">HTML motion blocks studio</string>
     <string name="hyperframes_empty">No blocks bundled yet.</string>
     <string name="hyperframes_reload">Reload</string>
+    <string name="hyperframes_import">Import zip</string>
+    <string name="hyperframes_use_bundled">Bundled</string>
+    <string name="hyperframes_import_invalid">That zip has no Hyperframes .mdx blocks.</string>
     <string name="hyperframes_attribution">Blocks from heygen-com/hyperframes (Apache-2.0), bundled trimmed for size.</string>
+    <string name="action_menu">Menu</string>
 
     <!-- First run (Task 11: single slim setup screen + two-line install dialog) -->
     <string name="first_run_title">Allow environment setup</string>

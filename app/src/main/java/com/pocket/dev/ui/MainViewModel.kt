@@ -449,6 +449,7 @@ data class AppUiState(
     val storagePreview: com.pocket.dev.data.StorageEntry? = null,
     val hyperframesBlocks: List<com.pocket.dev.model.HyperframesBlock> = emptyList(),
     val hyperframesSelected: com.pocket.dev.model.HyperframesBlock? = null,
+    val hyperframesImported: Boolean = false,
 ) {
     /** JCode-only Teams gate: entry point stays hidden until JCode is installed. */
     val jcodeInstalled: Boolean
@@ -2875,6 +2876,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(hyperframesVisible = false, hyperframesSelected = null) }
     }
 
+    fun importHyperframesZip(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val result = runCatching {
+                val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Empty stream")
+                val blocks = HyperframesBundle.loadFromZip(bytes)
+                require(blocks.isNotEmpty()) { "No blocks in zip" }
+                File(app.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME).writeBytes(bytes)
+                File(app.filesDir, "hyperframes/imported").deleteRecursively()
+                blocks
+            }
+            result.onSuccess { blocks ->
+                _state.update {
+                    it.copy(
+                        hyperframesBlocks = blocks,
+                        hyperframesSelected = null,
+                        hyperframesImported = true,
+                    )
+                }
+            }.onFailure {
+                _state.update {
+                    it.copy(hyperframesVisible = true, toastMessage = str(R.string.hyperframes_import_invalid))
+                }
+            }
+        }
+    }
+
+    fun useBundledHyperframes() {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            File(app.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME).delete()
+            val blocks = runCatching {
+                app.assets.open(HyperframesBundle.BUNDLED_ASSET).use { input ->
+                    HyperframesBundle.loadFromZip(input.readBytes())
+                }
+            }.getOrDefault(emptyList())
+            _state.update {
+                it.copy(
+                    hyperframesBlocks = blocks,
+                    hyperframesSelected = null,
+                    hyperframesImported = false,
+                )
+            }
+        }
+    }
+
     fun grantStorageTree(uri: Uri) {
         // Persistable read+write so "set as project folder" can reuse the same grant.
         runCatching {
@@ -2961,13 +3009,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadHyperframesBlocks() {
         viewModelScope.launch(Dispatchers.IO) {
-            val blocks = runCatching {
-                val app = getApplication<Application>()
-                app.assets.open("hyperframes.zip").use { input ->
+            val app = getApplication<Application>()
+            val importedFile = File(app.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME)
+            val bundled = runCatching {
+                app.assets.open(HyperframesBundle.BUNDLED_ASSET).use { input ->
                     HyperframesBundle.loadFromZip(input.readBytes())
                 }
             }.getOrDefault(emptyList())
-            _state.update { it.copy(hyperframesBlocks = blocks) }
+            val importedBlocks = if (importedFile.isFile) {
+                runCatching {
+                    importedFile.inputStream().use { HyperframesBundle.loadFromZip(it.readBytes()) }
+                }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            val useImported = importedBlocks.isNotEmpty()
+            if (importedFile.isFile && !useImported) importedFile.delete()
+            _state.update {
+                it.copy(
+                    hyperframesBlocks = if (useImported) importedBlocks else bundled,
+                    hyperframesImported = useImported,
+                )
+            }
         }
     }
 

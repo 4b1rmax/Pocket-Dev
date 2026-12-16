@@ -126,6 +126,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -158,6 +159,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -1127,8 +1133,11 @@ private fun RootScreenHost(
                 HyperframesPanelScreen(
                     blocks = state.hyperframesBlocks,
                     selected = state.hyperframesSelected,
+                    imported = state.hyperframesImported,
                     onBack = viewModel::closeHyperframesPanel,
                     onSelect = viewModel::selectHyperframesBlock,
+                    onImportZip = viewModel::importHyperframesZip,
+                    onUseBundled = viewModel::useBundledHyperframes,
                 )
             } else if (state.teamsVisible) {
                 TeamsScreen(
@@ -2303,10 +2312,58 @@ private fun ProjectsScreen(
     LaunchedEffect(state.appUpdate?.versionCode) {
         if (state.appUpdate != null) showUpdateDialog = true
     }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Text(
+                    stringResource(R.string.app_name),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                HorizontalDivider()
+                NavigationDrawerItem(
+                    label = { Text(stringResource(R.string.storage_title)) },
+                    icon = { Icon(Icons.Default.Storage, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        onOpenStorage()
+                    },
+                )
+                NavigationDrawerItem(
+                    label = { Text(stringResource(R.string.documents_title)) },
+                    icon = { Icon(Icons.Default.Description, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        onOpenDocuments()
+                    },
+                )
+                NavigationDrawerItem(
+                    label = { Text(stringResource(R.string.hyperframes_title)) },
+                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        onOpenHyperframes()
+                    },
+                )
+            }
+        },
+    ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 8.dp),
+                navigationIcon = {
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.action_menu))
+                    }
+                },
                 title = { Row(verticalAlignment = Alignment.CenterVertically) { BrandMark(compact = true); Spacer(Modifier.width(9.dp)); Text("pocket Dev", fontWeight = FontWeight.Bold) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
@@ -2621,6 +2678,7 @@ private fun ProjectsScreen(
                 }
             }
         }
+    }
     }
     if (showCreate) AlertDialog(
         onDismissRequest = { showCreate = false; createDescription = "" },
