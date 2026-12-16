@@ -284,7 +284,7 @@ class RuntimeInstaller(private val context: Context) {
     ) {
         val runtime = installedRuntime()
         when (agent) {
-            com.pocket.dev.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(runtime.proot, 0.05f, onProgress)
+            com.pocket.dev.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(runtime, 0.05f, onProgress)
             com.pocket.dev.model.AgentKind.ANTIGRAVITY -> ensureAgyInstalled(runtime.proot, 0.05f, onProgress)
         }
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_ready, agent.localizedTitle(context)), 1f))
@@ -425,24 +425,44 @@ class RuntimeInstaller(private val context: Context) {
     ) {
         val latest = JSONObject(fetchText("https://registry.npmjs.org/@anthropic-ai/claude-code/latest")).getString("version")
         check(latest == expectedVersion) { str(R.string.rt_install_newer_release, "Claude Code") }
-        val base = "https://downloads.claude.ai/claude-code-releases/$latest"
+        installClaudeRelease(runtime, latest, 0f, 0.9f, onProgress)
+    }
+
+    /** Installs the official ARM64 Claude Code binary directly from Anthropic's release CDN. */
+    private suspend fun installClaudeRelease(
+        runtime: InstalledRuntime,
+        version: String,
+        from: Float,
+        to: Float,
+        onProgress: suspend (RuntimeInstallProgress) -> Unit,
+    ) {
+        require(version.matches(CLAUDE_VERSION_PATTERN)) { "Unexpected Claude Code version" }
+        val base = "https://downloads.claude.ai/claude-code-releases/$version"
         val manifest = JSONObject(fetchText("$base/manifest.json"))
         val checksum = manifest.getJSONObject("platforms").getJSONObject("linux-arm64").getString("checksum")
-        val downloaded = File(downloads, "claude-$latest")
-        val claudeDownloadLabel = str(R.string.rt_install_downloading_version, "Claude Code", latest)
+        val downloaded = File(downloads, "claude-$version")
+        val claudeDownloadLabel = str(R.string.rt_install_downloading_version, "Claude Code", version)
         downloadVerified("$base/linux-arm64/claude", downloaded, checksum) { bytes, total ->
             val ratio = if (total > 0L) bytes.toFloat() / total else 0f
-            onProgress(RuntimeInstallProgress(claudeDownloadLabel, ratio * 0.9f, bytes, total.takeIf { it > 0L }, event = RuntimeInstallEvent.DOWNLOAD))
+            onProgress(
+                RuntimeInstallProgress(
+                    claudeDownloadLabel,
+                    from + ratio * (to - from),
+                    bytes,
+                    total.takeIf { it > 0L },
+                    event = RuntimeInstallEvent.DOWNLOAD,
+                ),
+            )
         }
         val claude = File(rootfs, CLAUDE_GUEST_PATH.removePrefix("/"))
         claude.parentFile?.mkdirs()
-        val staged = File(claude.parentFile, ".claude-$latest.installing")
+        val staged = File(claude.parentFile, ".claude-$version.installing")
         downloaded.copyTo(staged, overwrite = true)
         Os.chmod(staged.absolutePath, 0b111101101)
         Os.rename(staged.absolutePath, claude.absolutePath)
         downloaded.delete()
         verifyGuest(runtime.proot, "$CLAUDE_GUEST_PATH --version", str(R.string.rt_install_update_verify_failed, "Claude Code"))
-        claudeMarker.writeText(latest)
+        claudeMarker.writeText(version)
     }
 
     internal fun requiredAntigravityUpdate(): AgentUpdateInfo? {
@@ -551,22 +571,16 @@ class RuntimeInstaller(private val context: Context) {
     )
 
     private suspend fun ensureClaudeInstalled(
-        proot: File,
+        runtime: InstalledRuntime,
         fraction: Float,
         onProgress: suspend (RuntimeInstallProgress) -> Unit,
     ) {
         migrateLegacyClaudeMarker()
         if (isAgentInstalled(com.pocket.dev.model.AgentKind.CLAUDE_CODE)) return
-        installRuntimeOverlay(
-            bundle = CLAUDE_BUNDLE,
-            message = str(R.string.rt_install_installing_version, "Claude Code", CLAUDE_BUNDLED_VERSION),
-            from = fraction,
-            to = 0.995f,
-            onProgress = onProgress,
-        )
-        verifyGuest(proot, "$CLAUDE_GUEST_PATH --version", str(R.string.rt_install_verify_failed, "Claude Code"))
-        require(claudeMarker.readTextOrNull() == CLAUDE_BUNDLED_VERSION) {
-            "The Claude Code runtime bundle is incomplete"
+        val latest = JSONObject(fetchText("https://registry.npmjs.org/@anthropic-ai/claude-code/latest")).getString("version")
+        installClaudeRelease(runtime, latest, fraction, 0.995f, onProgress)
+        require(claudeMarker.readTextOrNull() == latest) {
+            "Claude Code installation is incomplete"
         }
     }
 
@@ -707,25 +721,24 @@ class RuntimeInstaller(private val context: Context) {
         to: Float,
         onProgress: suspend (RuntimeInstallProgress) -> Unit,
     ) {
-        var verified = true
         when (stack) {
             DevStack.WEB -> {
                 onProgress(RuntimeInstallProgress(str(R.string.rt_install_checking_node), from))
                 verifyGuest(proot, "node --version && npm --version", str(R.string.rt_install_verify_failed, "Node.js"))
             }
             DevStack.PYTHON -> {
-                installRuntimeOverlay(PYTHON_BUNDLE, str(R.string.rt_install_python), from, to, onProgress)
-                runCatching {
-                    verifyGuest(proot, "python3 --version && pip3 --version", str(R.string.rt_install_verify_failed, "Python"))
-                }.onFailure { error ->
-                    verified = false
-                    onProgress(
-                        RuntimeInstallProgress(
-                            str(R.string.rt_install_python_verify_failed, error.message?.take(120).orEmpty()),
-                            to,
-                        ),
-                    )
-                }
+                aptInstall(
+                    proot,
+                    listOf("python3", "python3-pip", "python3-venv"),
+                    str(R.string.rt_install_python),
+                    from,
+                    onProgress,
+                )
+                verifyGuest(
+                    proot,
+                    "python3 --version && pip3 --version",
+                    str(R.string.rt_install_verify_failed, "Python"),
+                )
             }
             DevStack.ANDROID -> {
                 installAndroidToolchain(proot, from, to, onProgress)
@@ -758,7 +771,6 @@ class RuntimeInstaller(private val context: Context) {
                 verifyGuest(proot, "php --version && composer --version", str(R.string.rt_install_verify_failed, "PHP"))
             }
         }
-        if (!verified) return
         writeDevStackState(readDevStackState().apply { put(stack.name, true) })
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_stack_installed, stack.localizedLabel(context)), to))
     }
@@ -1950,20 +1962,7 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
             sha256 = "df0cf7251c74f82d424231e3804114a4ca66b16130eea9abab11e220dc7ac012",
             compressedBytes = 72_185_773L,
         )
-        private const val CLAUDE_BUNDLED_VERSION = "2.1.316"
         private const val CLAUDE_GUEST_PATH = "/usr/local/bin/claude"
-        private val CLAUDE_BUNDLE = RuntimeBundle(
-            label = "Claude Code",
-            fileName = "pocketdev-claude-arm64-2026.11.1.tar.zst",
-            sha256 = "26316a6481983e5f42d362b4b6fdfa0441a1c27e9ddc74eb33fd4fcbba4fe3eb",
-            compressedBytes = 116_997_995L,
-        )
-        private val PYTHON_BUNDLE = RuntimeBundle(
-            label = "Python",
-            fileName = "pocketdev-python-arm64-2026.09.2.tar.zst",
-            sha256 = "6b3f56f7743fec142bc045db3ea561ee83fe89af87c2799165ef60351164ef85",
-            compressedBytes = 55_419_626L,
-        )
         private val ANDROID_BUNDLE = RuntimeBundle(
             label = "Android",
             fileName = "pocketdev-android-arm64-2026.09.1.tar.zst",
