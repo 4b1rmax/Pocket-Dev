@@ -2384,7 +2384,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Task 11: runtime installs on demand (first project open / first prompt),
             // not at first launch. Home stays usable; everything else is read-only.
             !installed -> _state.update {
-                it.copy(startupStage = StartupStage.READY, startupProgress = 1f, runtimeInstalled = false)
+                // Environment setup starts only after the user grants permission
+                // on the first-run screen; the main interface opens once ready.
+                it.copy(startupStage = StartupStage.SETUP_REQUIRED, startupProgress = 0f, runtimeInstalled = false)
             }
             !preferences.onboardingComplete -> {
                 preferences.runtimeSetupComplete = true

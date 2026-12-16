@@ -646,13 +646,11 @@ private fun stackDownloadLabel(stack: DevStack): String = when {
 }
 
 @Composable
-internal fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind): String {
+internal fun toolchainDownloadSummary(selected: Set<DevStack>): String {
     if (BuildConfig.OFFLINE_RUNTIME_BUNDLES) return stringResource(R.string.ws_bundles_included_offline)
+    // Agents are installed on demand from the Agents tab, so they are never
+    // part of the first-run setup download total.
     val total = CORE_RUNTIME_DOWNLOAD_MB +
-        when (agent) {
-            AgentKind.CLAUDE_CODE -> CLAUDE_RUNTIME_DOWNLOAD_MB
-            AgentKind.ANTIGRAVITY -> AGY_RUNTIME_DOWNLOAD_MB
-        } +
         (if (DevStack.PYTHON in selected) PYTHON_RUNTIME_DOWNLOAD_MB else 0) +
         (if (DevStack.ANDROID in selected) ANDROID_RUNTIME_DOWNLOAD_MB else 0)
     val laterPackages = selected.intersect(setOf(DevStack.CPP, DevStack.PHP))
@@ -1132,7 +1130,7 @@ private fun RootScreenHost(
                     onBack = viewModel::closeHyperframesPanel,
                     onSelect = viewModel::selectHyperframesBlock,
                 )
-            } else if (state.teamsVisible && state.jcodeInstalled) {
+            } else if (state.teamsVisible) {
                 TeamsScreen(
                     teams = state.teams,
                     activeTeamId = state.activeTeamId,
@@ -1328,12 +1326,12 @@ private fun RootScreenHost(
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        state.agentKind.title,
+                                        stringResource(R.string.home_agent_pill_title),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
                                     )
                                     Text(
-                                        "Agent available · tap to start session",
+                                        stringResource(R.string.home_agent_pill_subtitle),
                                         fontSize = 10.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -2485,76 +2483,48 @@ private fun ProjectsScreen(
                 }
             }
 
-            // Teams card — visible only when JCode is installed (Task 9)
-            if (state.jcodeInstalled) {
-                item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenTeams() },
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, PocketSecondary.copy(alpha = 0.45f)),
+            // Teams card — opens the team panel; JCode is only needed to run a team.
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenTeams() },
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, PocketSecondary.copy(alpha = 0.45f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Default.SmartToy, null, tint = PocketSecondary, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    stringResource(R.string.teams_home_card_title),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    stringResource(R.string.teams_home_card_desc),
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (state.teams.isNotEmpty()) {
-                                Text(
-                                    "${state.teams.size}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PocketSecondary,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                            }
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Icon(Icons.Default.SmartToy, null, tint = PocketSecondary, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.teams_home_card_title),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                stringResource(R.string.teams_home_card_desc),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        if (state.teams.isNotEmpty()) {
+                            Text(
+                                "${state.teams.size}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PocketSecondary,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-            }
-
-            // Storage / Documents / Hyperframes cards (Task 10)
-            item {
-                PocketHomePanelCard(
-                    icon = Icons.Default.Storage,
-                    title = stringResource(R.string.storage_home_card_title),
-                    desc = stringResource(R.string.storage_home_card_desc),
-                    onClick = onOpenStorage,
-                )
-            }
-            item {
-                PocketHomePanelCard(
-                    icon = Icons.Default.Description,
-                    title = stringResource(R.string.documents_home_card_title),
-                    desc = stringResource(R.string.documents_home_card_desc),
-                    onClick = onOpenDocuments,
-                )
-            }
-            item {
-                PocketHomePanelCard(
-                    icon = Icons.Default.PlayArrow,
-                    title = stringResource(R.string.hyperframes_home_card_title),
-                    desc = stringResource(R.string.hyperframes_home_card_desc),
-                    onClick = onOpenHyperframes,
-                )
             }
 
             // Projects header

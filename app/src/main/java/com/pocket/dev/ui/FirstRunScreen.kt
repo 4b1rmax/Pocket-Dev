@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -87,6 +88,25 @@ internal fun FirstRunScreen(
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> notificationGranted = granted }
+    // Storage access is only relevant on older Android versions; new versions
+    // use the system folder picker per project. Asked here only if needed.
+    val storagePermissions = remember {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S) {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            emptyArray()
+        }
+    }
+    var storageGranted by remember {
+        mutableStateOf(
+            storagePermissions.isEmpty() || storagePermissions.all {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            },
+        )
+    }
+    val storageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results -> storageGranted = results.values.all { it } }
     LaunchedEffect(Unit) {
         notificationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(
@@ -144,41 +164,6 @@ internal fun FirstRunScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                stringResource(R.string.runtime_setup_coding_agent_badge),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.9.sp,
-            )
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column {
-                    AgentKind.entries.forEachIndexed { index, agent ->
-                        AgentChoiceRow(
-                            agent = agent,
-                            title = stringResource(agent.titleRes()),
-                            subtitle = stringResource(agent.subtitleRes()),
-                            recommendedLabel = stringResource(R.string.agent_recommended),
-                            selected = selectedAgent == agent,
-                            onClick = { onSelectAgent(agent) },
-                        )
-                        if (index != AgentKind.entries.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 62.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
-            Text(
                 stringResource(R.string.runtime_setup_optional_toolchains_badge),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 10.sp,
@@ -215,7 +200,7 @@ internal fun FirstRunScreen(
                 Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    toolchainDownloadSummary(selectedStacks, selectedAgent),
+                    toolchainDownloadSummary(selectedStacks),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                 )
@@ -261,6 +246,50 @@ internal fun FirstRunScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                             )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                stringResource(R.string.first_run_storage_title),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (storagePermissions.isEmpty()) {
+                                stringResource(R.string.first_run_storage_not_needed)
+                            } else {
+                                stringResource(R.string.first_run_storage_desc)
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                        if (storagePermissions.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            if (!storageGranted) {
+                                OutlinedButton(onClick = { storageLauncher.launch(storagePermissions) }) {
+                                    Text(stringResource(R.string.first_run_allow_storage))
+                                }
+                            } else {
+                                Text(
+                                    stringResource(R.string.first_run_storage_granted),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                )
+                            }
                         }
                     }
                 }

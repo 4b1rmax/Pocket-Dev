@@ -299,15 +299,27 @@ fun AgentScreen(
     }
 
     val catalogAgents = remember(context) { AgentCatalog.load(context) }
-    val orderedAgents = remember(state.primaryAgentKind, catalogAgents) {
+    // Only installed agents appear in the engine switcher; the neutral catalog
+    // below (all installable agents) is the primary entry point, so Claude Code
+    // and Antigravity get no special prominence.
+    val orderedAgents = remember(state.primaryAgentKind, catalogAgents, state.installedAgentVersions) {
         val supported = catalogAgents.mapNotNull { it.supportedKind }.distinct()
             .ifEmpty { AgentKind.entries.toList() }
-        listOf(state.primaryAgentKind) + supported.filterNot { it == state.primaryAgentKind }
+        supported.filter { state.installedAgentVersions.containsKey(it) }
     }
-    val upcomingAgents = remember(catalogAgents) {
-        catalogAgents.filter { it.supportedKind == null }
-    }
+    val upcomingAgents = remember(catalogAgents) { catalogAgents }
     val viewedAgentInstalled = state.installedAgentVersions.containsKey(viewedAgent)
+    val installedForCatalog = remember(state.installedCatalogAgents, state.installedAgentVersions) {
+        state.installedCatalogAgents + buildMap {
+            state.installedAgentVersions[AgentKind.CLAUDE_CODE]?.let { put("claude-code", it) }
+            state.installedAgentVersions[AgentKind.ANTIGRAVITY]?.let { put("antigravity", it) }
+        }
+    }
+    LaunchedEffect(orderedAgents) {
+        if (orderedAgents.isNotEmpty() && viewedAgent !in orderedAgents) {
+            viewedAgent = orderedAgents.first()
+        }
+    }
 
     val providerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val antigravitySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -901,8 +913,50 @@ fun AgentScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ── 1. Compact 3-Way Segmented Engine Selector ──
-            item {
+            // ── 1. Neutral agent catalog (all agents, installed or on demand) ──
+            item(key = "agent-catalog") {
+                AgentCatalogSection(
+                    agents = upcomingAgents,
+                    installed = installedForCatalog,
+                    installingId = state.catalogAgentInstallingId
+                        ?: if (state.agentInstalling != null) {
+                            catalogAgents.firstOrNull { it.supportedKind == state.agentInstalling }?.id
+                        } else null,
+                    progress = if (state.agentInstalling != null) state.agentProgress else state.catalogAgentProgress,
+                    installingMessage = if (state.agentInstalling != null) state.agentMessage else state.catalogAgentMessage,
+                    onInstall = onInstallCatalogAgent,
+                    onUninstall = onUninstallCatalogAgent,
+                )
+            }
+
+            if (orderedAgents.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                stringResource(R.string.agent_none_installed_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                stringResource(R.string.agent_none_installed_desc),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ── 2. Installed-agent switcher + active install/progress ──
+            if (orderedAgents.isNotEmpty()) item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -1049,20 +1103,6 @@ fun AgentScreen(
                             }
                         }
                     }
-                }
-            }
-
-            if (upcomingAgents.isNotEmpty()) {
-                item(key = "agent-catalog") {
-                    AgentCatalogSection(
-                        agents = upcomingAgents,
-                        installed = state.installedCatalogAgents,
-                        installingId = state.catalogAgentInstallingId,
-                        progress = state.catalogAgentProgress,
-                        installingMessage = state.catalogAgentMessage,
-                        onInstall = onInstallCatalogAgent,
-                        onUninstall = onUninstallCatalogAgent,
-                    )
                 }
             }
 

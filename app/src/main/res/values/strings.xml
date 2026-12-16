@@ -62,10 +62,15 @@
     <string name="hyperframes_attribution">Blocks from heygen-com/hyperframes (Apache-2.0), bundled trimmed for size.</string>
 
     <!-- First run (Task 11: single slim setup screen + two-line install dialog) -->
-    <string name="first_run_title">Set up pocket Dev</string>
-    <string name="first_run_desc">One quick download installs the coding runtime on this phone. You can change toolchains later in Settings.</string>
-    <string name="first_run_download">Download &amp; continue</string>
-    <string name="first_run_download_hint">Needs internet once; the download then runs in the background.</string>
+    <string name="first_run_title">Allow environment setup</string>
+    <string name="first_run_desc">pocket Dev needs your permission to download and configure the private sandbox on this phone (Ubuntu rootfs, Node.js, Git, FreeLLMAPI). The app interface opens once the environment is ready.</string>
+    <string name="first_run_download">Allow download &amp; set up</string>
+    <string name="first_run_download_hint">By tapping above you allow the sandbox download and environment setup. Needs internet once; progress runs in the background.</string>
+    <string name="first_run_storage_title">Storage access (only if needed)</string>
+    <string name="first_run_storage_desc">Older Android versions may ask for storage permission so projects can be read and written safely. Newer versions grant access per folder when you open one.</string>
+    <string name="first_run_storage_not_needed">No broad storage permission is needed on this Android version. Folders you pick use the system picker.</string>
+    <string name="first_run_allow_storage">Allow storage access</string>
+    <string name="first_run_storage_granted">Storage access allowed.</string>
     <string name="first_run_notifications_title">Notifications (optional)</string>
     <string name="first_run_notifications_desc">Used only to show task progress while the agent works in the background.</string>
     <string name="first_run_allow_notifications">Allow notifications</string>
@@ -395,6 +400,8 @@
     <string name="agent_choose_desc">Switch if the current service is unavailable. Your existing login and credentials stay saved.</string>
     <string name="agent_recommended">Recommended</string>
     <string name="agent_title_claude">Claude Code</string>
+    <string name="home_agent_pill_title">Agent</string>
+    <string name="home_agent_pill_subtitle">Agents install on demand · tap to open</string>
     <string name="agent_title_antigravity">Antigravity CLI</string>
     <string name="agent_subtitle_claude">Anthropic’s coding agent · broad provider support</string>
     <string name="agent_subtitle_antigravity">Google’s official coding agent · Google account</string>
@@ -516,6 +523,8 @@
     <string name="diagnostics_inactive_stopped">Inactive processes stopped</string>
     <string name="diagnostics_cache_busy">Wait for active work to finish before clearing output</string>
     <string name="diagnostics_cache_cleared">Disposable runtime output cleared</string>
+    <string name="agent_none_installed_title">No coding agent installed yet</string>
+    <string name="agent_none_installed_desc">Pick any agent from the catalog above and install it on demand. Nothing is preinstalled or singled out.</string>
     <string name="agent_catalog_title">Agent catalog</string>
     <string name="agent_catalog_subtitle">Nothing is built in. These agents have no installer in this build yet.</string>
     <string name="agent_catalog_coming_soon">Coming soon</string>

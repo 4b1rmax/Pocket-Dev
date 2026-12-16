@@ -83,8 +83,8 @@ class FreeLlmServerManager(private val context: Context) {
 
     fun isServerInstalled(): Boolean = File(serverDir, "server.mjs").isFile
 
-    /** True once the user enabled the gateway (dashboard toggle or FreeLLMAPI profile). */
-    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false)
+    /** True unless the user explicitly stopped the gateway (auto-starts after setup). */
+    fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
 
