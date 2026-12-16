@@ -29,9 +29,9 @@ val hasUploadSigning = listOf(
     uploadKeyPassword,
 ).all { !it.isNullOrBlank() }
 val runtimeBundleDir = rootProject.layout.projectDirectory.dir("dist/runtime-bundles")
-val runtimeReleaseBaseUrl = "https://github.com/abironfire1820/MOBILEHARNESS/releases/download/runtime-2026.09.4"
-val appUpdateManifestUrl = "https://github.com/abironfire1820/MOBILEHARNESS/releases/latest/download/pocket-dev-update.json"
-val privacyPolicyUrl = "https://github.com/abironfire1820/MOBILEHARNESS/blob/main/PRIVACY.md"
+val runtimeReleaseBaseUrl = "https://github.com/4b1rmax/Pocket-Dev/releases/download/runtime-2026.09.4"
+val appUpdateManifestUrl = "https://github.com/4b1rmax/Pocket-Dev/releases/latest/download/pocket-dev-update.json"
+val privacyPolicyUrl = "https://github.com/4b1rmax/Pocket-Dev/blob/main/PRIVACY.md"
 val generatedRuntimeAssets = layout.buildDirectory.dir("generated/runtime-assets")
 
 val prepareOfflineRuntimeAssets = tasks.register<Sync>("prepareOfflineRuntimeAssets") {
