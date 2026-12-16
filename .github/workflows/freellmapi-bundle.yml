@@ -127,3 +127,5 @@ jobs:
             echo "- sha256: \`$BUNDLE_SHA256\`"
             echo "- bytes: $BUNDLE_BYTES"
           } >> "$GITHUB_STEP_SUMMARY"
+
+# Re-register after repository rename.
