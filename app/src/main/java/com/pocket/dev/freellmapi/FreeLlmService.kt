@@ -97,10 +97,6 @@ class FreeLlmService : Service() {
                     outputFile = logFile,
                 )
                 val serverProcess = process ?: continue
-                val healthy = manager.awaitHealthy()
-                if (healthy) {
-                    manager.pruneExtraKeylessOnce()
-                }
                 withContext(Dispatchers.IO) { serverProcess.waitFor() }
             } catch (error: CancellationException) {
                 throw error

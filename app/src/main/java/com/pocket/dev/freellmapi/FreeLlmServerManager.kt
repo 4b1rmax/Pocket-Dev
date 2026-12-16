@@ -27,23 +27,34 @@ import kotlinx.coroutines.withContext
  */
 internal val BUILT_IN_FREE_PLATFORMS = listOf("kilo", "ovh", "aihorde", "halx", "aisense")
 
-/** Keyless platforms a stock server auto-enables on a fresh install that are NOT in [BUILT_IN_FREE_PLATFORMS]. */
-private val EXTRA_KEYLESS_PLATFORMS = setOf("classifierdev", "tanod", "keenable", "parallel")
-
-internal const val FREE_LLM_ADMIN_EMAIL = "admin@pocket.dev"
+/** Keyless platforms stock FreeLLMAPI would auto-enable; kept off so only the five built-ins run. */
+private val DISABLED_KEYLESS_PLATFORMS = listOf("classifierdev", "tanod", "keenable", "parallel", "hfspaces")
 
 /**
- * Declarative seed config (stock FreeLLMAPI `FREEAPI_CONFIG_JSON`): creates the
- * first dashboard account before the listener starts and stores the sentinel
- * key for each built-in free platform. No stock code is modified.
+ * Declarative seed config (stock FreeLLMAPI `FREEAPI_CONFIG_JSON`): stores
+ * the sentinel key for each built-in free platform. No dashboard account is
+ * seeded — the user creates their own login on the stock first-run setup
+ * screen, so Pocket Dev never chooses or stores their credentials.
  */
-internal fun freeLlmSeedConfigJson(email: String, password: String): String {
+internal fun freeLlmSeedConfigJson(): String {
     val keys = JSONArray()
     for (platform in BUILT_IN_FREE_PLATFORMS) {
-        keys.put(JSONObject().put("platform", platform).put("label", "Built-in · keyless (Pocket Dev)"))
+        keys.put(
+            JSONObject()
+                .put("platform", platform)
+                .put("label", "Built-in · keyless (Pocket Dev)")
+                .put("enabled", true),
+        )
+    }
+    for (platform in DISABLED_KEYLESS_PLATFORMS) {
+        keys.put(
+            JSONObject()
+                .put("platform", platform)
+                .put("label", "Disabled")
+                .put("enabled", false),
+        )
     }
     return JSONObject()
-        .put("admin", JSONObject().put("email", email).put("password", password))
         .put("keys", keys)
         .toString()
 }
@@ -51,19 +62,16 @@ internal fun freeLlmSeedConfigJson(email: String, password: String): String {
 /**
  * Environment for the in-sandbox server process. The gateway binds
  * 127.0.0.1 only — it is never reachable from the LAN, and the stock
- * dashboard login still applies on top of that.
+ * dashboard at `/` keeps its own login flow for the user's account.
  */
-internal fun freeLlmServerEnvironment(
-    encryptionKeyHex: String,
-    adminEmail: String,
-    adminPassword: String,
-): Map<String, String> = linkedMapOf(
+internal fun freeLlmServerEnvironment(encryptionKeyHex: String): Map<String, String> = linkedMapOf(
     "HOST" to "127.0.0.1",
     "PORT" to FreeLlmServerManager.PORT.toString(),
     "NODE_ENV" to "production",
     "ENCRYPTION_KEY" to encryptionKeyHex,
     "FREEAPI_DB_PATH" to "/opt/freellmapi/freellmapi.db",
-    "FREEAPI_CONFIG_JSON" to freeLlmSeedConfigJson(adminEmail, adminPassword),
+    "CLIENT_DIST" to "/opt/freellmapi/client",
+    "FREEAPI_CONFIG_JSON" to freeLlmSeedConfigJson(),
 )
 
 /**
@@ -81,7 +89,11 @@ class FreeLlmServerManager(private val context: Context) {
     private val rootfs: File get() = File(context.filesDir, "runtime/ubuntu")
     private val serverDir: File get() = File(rootfs, "opt/freellmapi")
 
-    fun isServerInstalled(): Boolean = File(serverDir, "server.mjs").isFile
+    fun isServerInstalled(): Boolean =
+        File(serverDir, "server.mjs").isFile &&
+            runCatching {
+                File(serverDir, ".pocket-freellmapi-version").readText().trim()
+            }.getOrNull() == BUNDLE_VERSION
 
     /** True unless the user explicitly stopped the gateway (auto-starts after setup). */
     fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, true)
@@ -97,22 +109,8 @@ class FreeLlmServerManager(private val context: Context) {
         return generated
     }
 
-    /** Dashboard admin password, generated once and vaulted (shown in the dashboard screen). */
-    fun adminPassword(): String {
-        vault.get(VAULT_ADMIN_PASSWORD)?.takeIf { it.length >= 12 }?.let { return it }
-        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%*+="
-        val generated = buildString(20) {
-            val random = SecureRandom()
-            repeat(20) { append(alphabet[random.nextInt(alphabet.length)]) }
-        }
-        vault.put(VAULT_ADMIN_PASSWORD, generated)
-        return generated
-    }
-
     fun serverEnvironment(): Map<String, String> = freeLlmServerEnvironment(
         encryptionKeyHex = encryptionKeyHex(),
-        adminEmail = FREE_LLM_ADMIN_EMAIL,
-        adminPassword = adminPassword(),
     )
 
     /**
@@ -195,72 +193,6 @@ class FreeLlmServerManager(private val context: Context) {
         }
     }.getOrDefault(false)
 
-    /**
-     * One-time cleanup after first boot: a stock fresh install auto-enables
-     * every keyless platform in its catalog. Pocket Dev keeps exactly the
-     * five built-in free providers, so other auto-added sentinel rows are
-     * removed once (before the user has added anything of their own).
-     */
-    suspend fun pruneExtraKeylessOnce() = withContext(Dispatchers.IO) {
-        if (prefs.getBoolean(KEY_PRUNED, false)) return@withContext
-        runCatching {
-            val token = login() ?: return@runCatching
-            val keys = listKeys(token)
-            for (row in keys) {
-                val platform = row.optString("platform")
-                val label = row.optString("label")
-                if (platform in EXTRA_KEYLESS_PLATFORMS && label.isBlank()) {
-                    deleteKey(token, row.optLong("id"))
-                }
-            }
-        }
-        prefs.edit().putBoolean(KEY_PRUNED, true).apply()
-    }
-
-    private fun login(): String? = runCatching {
-        val body = JSONObject()
-            .put("email", FREE_LLM_ADMIN_EMAIL)
-            .put("password", adminPassword())
-            .toString()
-        val connection = (URL("http://127.0.0.1:$PORT/api/auth/login").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5_000
-            readTimeout = 10_000
-            requestMethod = "POST"
-            setRequestProperty("Content-Type", "application/json")
-            doOutput = true
-        }
-        connection.outputStream.use { it.write(body.toByteArray()) }
-        val text = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
-            ?.bufferedReader()?.readText().orEmpty()
-        connection.disconnect()
-        JSONObject(text).optString("token").takeIf(String::isNotBlank)
-    }.getOrNull()
-
-    private fun listKeys(token: String): List<JSONObject> {
-        val connection = (URL("http://127.0.0.1:$PORT/api/keys").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5_000
-            readTimeout = 15_000
-            requestMethod = "GET"
-            setRequestProperty("Authorization", "Bearer $token")
-        }
-        val text = connection.inputStream.bufferedReader().readText()
-        connection.disconnect()
-        val array = JSONObject(text).optJSONArray("keys") ?: JSONArray()
-        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
-    }
-
-    private fun deleteKey(token: String, id: Long) {
-        if (id <= 0L) return
-        val connection = (URL("http://127.0.0.1:$PORT/api/keys/$id").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5_000
-            readTimeout = 10_000
-            requestMethod = "DELETE"
-            setRequestProperty("Authorization", "Bearer $token")
-        }
-        if (connection.responseCode in 200..299) connection.inputStream.read()
-        connection.disconnect()
-    }
-
     private fun sha256Hex(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
@@ -277,18 +209,16 @@ class FreeLlmServerManager(private val context: Context) {
     companion object {
         const val PORT = 3001
         const val HOST_URL = "http://127.0.0.1:3001"
-        const val BUNDLE_VERSION = "2026.12.1"
+        const val BUNDLE_VERSION = "2026.12.2"
         const val BUNDLE_FILE = "freellmapi-server-arm64-$BUNDLE_VERSION.tar.zst"
 
         // SHA-256 of freellmapi-server-arm64-$BUNDLE_VERSION.tar.zst as published
-        // by .github/workflows/freellmapi-bundle.yml (17309164 bytes).
-        const val BUNDLE_SHA256 = "012773794de3e6bf6655566545c1ae86de0949f59dbd977130ed33463de09f99"
+        // by .github/workflows/freellmapi-bundle.yml (19492436 bytes).
+        const val BUNDLE_SHA256 = "f262719151ef7267f4e7eeaf05d4909281ef56213cc1c4fa60de041cd62c7bc4"
 
         private const val PREFS = "freellmapi_server"
         private const val KEY_ENABLED = "enabled"
-        private const val KEY_PRUNED = "extra_keyless_pruned_v1"
         private const val VAULT_ENCRYPTION_KEY = "freellmapi-server-enc"
-        private const val VAULT_ADMIN_PASSWORD = "freellmapi-admin"
         private val HEX_64 = Regex("[0-9a-f]{64}")
     }
 }
