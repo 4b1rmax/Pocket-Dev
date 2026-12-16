@@ -79,8 +79,8 @@ android {
         minSdk = 28
         targetSdk = 28
         // Fresh start for pocket Dev. Gradle properties may still override.
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         providers.gradleProperty("appVersionCode").orNull?.toIntOrNull()?.let { versionCode = it }
         providers.gradleProperty("appVersionName").orNull?.let { versionName = it }
 
