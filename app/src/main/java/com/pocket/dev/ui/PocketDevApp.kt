@@ -1898,6 +1898,32 @@ private fun ProviderCredentialsStep(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
+                // Plan Task 6 Step 4: manual model entry stays available even when
+                // discovery returns nothing — type an exact id and use it.
+                if (modelSearch.isNotBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onModel(modelSearch.trim())
+                                status = null
+                                modelSearch = ""
+                                showModels = false
+                            }
+                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Add, null, Modifier.size(18.dp), tint = PocketOrange)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.provider_use_model_id, modelSearch.trim()),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                }
                 if (filteredModels.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.provider_no_matching_models), color = MaterialTheme.colorScheme.onSurfaceVariant)

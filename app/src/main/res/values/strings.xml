@@ -335,6 +335,7 @@
     <string name="provider_refresh_models">Refresh models</string>
     <string name="provider_search_models">Search model name or ID</string>
     <string name="provider_no_matching_models">No matching models</string>
+    <string name="provider_use_model_id">Use “%1$s” as the model ID</string>
     <string name="provider_free"> FREE</string>
     <string name="provider_encrypted_locally">Encrypted locally</string>
     <string name="provider_endpoint_translate">pocket Dev will translate Claude Code requests for this provider.</string>
