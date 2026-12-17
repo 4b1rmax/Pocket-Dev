@@ -388,6 +388,9 @@ data class AppUiState(
     val catalogAgentInstallingId: String? = null,
     val catalogAgentProgress: Float = 0f,
     val catalogAgentMessage: String? = null,
+    /** Catalog id → newer version its own vendor publishes. */
+    val catalogAgentUpdates: Map<String, AgentUpdateInfo> = emptyMap(),
+    val catalogAgentUpdatingId: String? = null,
     val agentInstalling: AgentKind? = null,
     val agentMessage: String? = null,
     val agentProgress: Float = 0f,
@@ -3156,7 +3159,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             result.onSuccess { version ->
-                _state.update { it.copy(installedCatalogAgents = it.installedCatalogAgents + (id to version)) }
+                _state.update {
+                    it.copy(
+                        installedCatalogAgents = it.installedCatalogAgents + (id to version),
+                        catalogAgentUpdates = it.catalogAgentUpdates - id,
+                    )
+                }
             }
             _state.update { state ->
                 state.copy(
@@ -3167,6 +3175,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         onSuccess = { str(R.string.ai_agent_install_done, definition.name) },
                         onFailure = { error ->
                             error.message?.take(200) ?: str(R.string.ai_agent_install_failed, definition.name)
+                        },
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Asks every installed catalog agent's own vendor feed whether a newer release exists. */
+    fun checkCatalogAgentUpdates() {
+        val current = _state.value
+        if (current.isRunning || current.catalogAgentInstallingId != null || current.catalogAgentUpdatingId != null) return
+        viewModelScope.launch {
+            val updates = withContext(Dispatchers.IO) {
+                runCatching { agentInstaller.checkUpdates(catalogAgents) }.getOrDefault(emptyMap())
+            }
+            _state.update { it.copy(catalogAgentUpdates = updates) }
+        }
+    }
+
+    /** Updates one installed catalog agent in place from its vendor's latest release. */
+    fun updateCatalogAgent(id: String) {
+        val current = _state.value
+        if (current.isRunning || current.catalogAgentInstallingId != null || current.catalogAgentUpdatingId != null) {
+            _state.update { it.copy(toastMessage = str(R.string.ai_agent_install_busy)) }
+            return
+        }
+        viewModelScope.launch {
+            val definition = withContext(Dispatchers.IO) {
+                catalogAgents.firstOrNull { it.id == id && it.supportedKind == null }
+            } ?: return@launch
+            _state.update {
+                it.copy(
+                    catalogAgentUpdatingId = id,
+                    catalogAgentProgress = 0f,
+                    catalogAgentMessage = str(R.string.ai_agent_update_checking, definition.name),
+                )
+            }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    agentInstaller.update(definition) { progress ->
+                        _state.update { state ->
+                            state.copy(
+                                catalogAgentMessage = progress.message,
+                                catalogAgentProgress = progress.fraction.coerceIn(0f, 1f),
+                            )
+                        }
+                    }
+                }
+            }
+            _state.update { state ->
+                state.copy(
+                    catalogAgentUpdatingId = null,
+                    catalogAgentProgress = 0f,
+                    catalogAgentMessage = null,
+                    catalogAgentUpdates = if (result.isSuccess) state.catalogAgentUpdates - id else state.catalogAgentUpdates,
+                    installedCatalogAgents = result.fold(
+                        onSuccess = { version -> state.installedCatalogAgents + (id to version) },
+                        onFailure = { state.installedCatalogAgents },
+                    ),
+                    toastMessage = result.fold(
+                        onSuccess = { str(R.string.ai_agent_update_done, definition.name) },
+                        onFailure = { error ->
+                            error.message?.take(200) ?: str(R.string.ai_agent_update_failed, definition.name)
                         },
                     ),
                 )
@@ -3194,6 +3265,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         state.installedCatalogAgents - id
                     } else {
                         state.installedCatalogAgents
+                    },
+                    catalogAgentUpdates = if (result.isSuccess) {
+                        state.catalogAgentUpdates - id
+                    } else {
+                        state.catalogAgentUpdates
                     },
                     toastMessage = result.fold(
                         onSuccess = { str(R.string.ai_agent_uninstall_done, definition.name) },

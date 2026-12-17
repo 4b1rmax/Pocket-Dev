@@ -109,6 +109,7 @@ import com.pocket.dev.model.providersForAgent
 import com.pocket.dev.network.ConnectionValidation
 import com.pocket.dev.network.DiscoveredModel
 import com.pocket.dev.network.ModelDiscoveryResult
+import com.pocket.dev.runtime.AgentUpdateInfo
 import com.pocket.dev.runtime.AntigravityAuthStatus
 import com.pocket.dev.ui.theme.PocketBlue
 import com.pocket.dev.ui.theme.PocketOrange
@@ -231,6 +232,8 @@ fun AgentScreen(
     onUpdateAgent: (AgentKind) -> Unit = {},
     onInstallCatalogAgent: (String) -> Unit = {},
     onUninstallCatalogAgent: (String) -> Unit = {},
+    onUpdateCatalogAgent: (String) -> Unit = {},
+    onCheckCatalogAgentUpdates: () -> Unit = {},
     onStartAntigravityLogin: () -> Unit = {},
     onSubmitAntigravityCode: (String) -> Unit = {},
     onLogoutAntigravity: () -> Unit = {},
@@ -919,6 +922,8 @@ fun AgentScreen(
                 AgentCatalogSection(
                     agents = upcomingAgents,
                     installed = installedForCatalog,
+                    updates = state.catalogAgentUpdates,
+                    updatingId = state.catalogAgentUpdatingId,
                     installingId = state.catalogAgentInstallingId
                         ?: if (state.agentInstalling != null) {
                             catalogAgents.firstOrNull { it.supportedKind == state.agentInstalling }?.id
@@ -927,6 +932,8 @@ fun AgentScreen(
                     installingMessage = if (state.agentInstalling != null) state.agentMessage else state.catalogAgentMessage,
                     onInstall = onInstallCatalogAgent,
                     onUninstall = onUninstallCatalogAgent,
+                    onUpdate = onUpdateCatalogAgent,
+                    onCheckUpdates = onCheckCatalogAgentUpdates,
                 )
             }
 
@@ -2288,11 +2295,15 @@ private fun AgentUpdateBlock(
 private fun AgentCatalogSection(
     agents: List<AgentDefinition>,
     installed: Map<String, String>,
+    updates: Map<String, AgentUpdateInfo>,
+    updatingId: String?,
     installingId: String?,
     progress: Float,
     installingMessage: String?,
     onInstall: (String) -> Unit,
     onUninstall: (String) -> Unit,
+    onUpdate: (String) -> Unit,
+    onCheckUpdates: () -> Unit,
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -2304,21 +2315,44 @@ private fun AgentCatalogSection(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column {
-                Text(
-                    stringResource(R.string.agent_catalog_title),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    stringResource(R.string.agent_catalog_subtitle),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.agent_catalog_title),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.agent_catalog_subtitle),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // Every installed entry is checked against its own vendor feed, so this only
+                // makes sense once at least one catalog agent is present.
+                if (installed.keys.any { id -> agents.any { it.id == id } }) {
+                    Row(
+                        modifier = Modifier
+                            .clickable(enabled = updatingId == null && installingId == null, onClick = onCheckUpdates)
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, tint = PocketOrange, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            stringResource(R.string.agent_check_updates),
+                            color = PocketOrange,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
             agents.forEach { agent ->
                 val version = installed[agent.id]
                 val isInstalling = installingId == agent.id
+                val isUpdating = updatingId == agent.id
+                val update = if (version != null) updates[agent.id] else null
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -2344,28 +2378,43 @@ private fun AgentCatalogSection(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = if (version != null) {
-                                    stringResource(R.string.agent_catalog_installed, version)
-                                } else {
-                                    stringResource(R.string.agent_catalog_size_mb, agent.sizeMB)
+                                text = when {
+                                    version == null -> stringResource(R.string.agent_catalog_size_mb, agent.sizeMB)
+                                    update != null ->
+                                        stringResource(R.string.agent_catalog_installed_update, version, update.latestVersion)
+                                    else -> stringResource(R.string.agent_catalog_installed, version)
                                 },
                                 fontSize = 10.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (update != null) PocketOrange else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         when {
-                            isInstalling -> {
+                            isInstalling || isUpdating -> {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
                                 )
                             }
+                            update != null -> {
+                                TextButton(
+                                    onClick = { onUpdate(agent.id) },
+                                    enabled = installingId == null && updatingId == null,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(32.dp),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.agent_catalog_update),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
                             version != null -> {
                                 TextButton(
                                     onClick = { onUninstall(agent.id) },
-                                    enabled = installingId == null,
+                                    enabled = installingId == null && updatingId == null,
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                     modifier = Modifier.height(32.dp),
                                 ) {
@@ -2375,7 +2424,7 @@ private fun AgentCatalogSection(
                             else -> {
                                 TextButton(
                                     onClick = { onInstall(agent.id) },
-                                    enabled = installingId == null,
+                                    enabled = installingId == null && updatingId == null,
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier.height(32.dp),
                                 ) {
@@ -2384,7 +2433,7 @@ private fun AgentCatalogSection(
                             }
                         }
                     }
-                    if (isInstalling) {
+                    if (isInstalling || isUpdating) {
                         LinearProgressIndicator(
                             progress = { progress.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth(),

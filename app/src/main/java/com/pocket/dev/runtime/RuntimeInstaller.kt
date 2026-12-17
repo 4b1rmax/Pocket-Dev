@@ -32,7 +32,7 @@ import org.json.JSONObject
 internal fun isBelowAntigravityMinimum(version: String): Boolean =
     isVersionNewer(RuntimeInstaller.AGY_MINIMUM_VERSION, version)
 
-private fun isVersionNewer(candidate: String, current: String): Boolean {
+internal fun isVersionNewer(candidate: String, current: String): Boolean {
     fun parts(value: String) = Regex("\\d+").findAll(value).map { it.value.toIntOrNull() ?: 0 }.toList()
     val left = parts(candidate)
     val right = parts(current)

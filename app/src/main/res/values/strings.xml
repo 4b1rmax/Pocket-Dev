@@ -549,12 +549,14 @@
     <string name="agent_none_installed_title">No coding agent installed yet</string>
     <string name="agent_none_installed_desc">Pick any agent from the catalog above and install it on demand. Nothing is preinstalled or singled out.</string>
     <string name="agent_catalog_title">Agent catalog</string>
-    <string name="agent_catalog_subtitle">Nothing is built in. These agents have no installer in this build yet.</string>
+    <string name="agent_catalog_subtitle">Nothing is built in. Install any agent on demand; updates come from each vendor release page.</string>
     <string name="agent_catalog_coming_soon">Coming soon</string>
     <string name="agent_catalog_size_mb">~%1$d MB</string>
     <string name="agent_catalog_install">Install</string>
     <string name="agent_catalog_uninstall">Uninstall</string>
     <string name="agent_catalog_installed">Installed · %1$s</string>
+    <string name="agent_catalog_installed_update">%1$s → %2$s</string>
+    <string name="agent_catalog_update">Update</string>
     <string name="ai_agent_install_runtime_required">Set up the Core runtime before downloading agents.</string>
     <string name="ai_agent_install_python_required">Install the Python stack before adding this agent.</string>
     <string name="ai_agent_install_kind_unsupported">%1$s needs its dedicated installer and is not downloadable yet.</string>
@@ -572,4 +574,8 @@
     <string name="ai_agent_uninstall_failed">%1$s could not be removed</string>
     <string name="ai_agent_uninstall_done">%1$s removed</string>
     <string name="ai_agent_install_busy">Wait for the current install to finish</string>
+    <string name="ai_agent_update_check_failed">Could not read the latest %1$s release</string>
+    <string name="ai_agent_update_checking">Checking %1$s for a newer release…</string>
+    <string name="ai_agent_update_done">%1$s updated</string>
+    <string name="ai_agent_update_failed">%1$s could not be updated</string>
 </resources>

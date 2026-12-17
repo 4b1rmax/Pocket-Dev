@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "agents": [
     {
       "id": "claude-code",
@@ -11,6 +11,7 @@
       "sizeMB": 72,
       "color": "#D97757",
       "mark": "CC",
+      "update": { "source": "npm" },
       "sha256": ""
     },
     {
@@ -28,13 +29,14 @@
       "id": "jcode",
       "name": "JCode",
       "kind": "tarball",
-      "url": "https://github.com/1jehuang/jcode/releases/download/v1.7.0/jcode-linux-aarch64.tar.gz",
+      "url": "https://github.com/1jehuang/jcode/releases/download/v1.9.0/jcode-linux-aarch64.tar.gz",
       "binary": "jcode",
       "adapter": "jcode",
       "sizeMB": 18,
       "color": "#8B5CF6",
       "mark": "JC",
       "supportsTeams": true,
+      "update": { "source": "github-release", "repo": "1jehuang/jcode", "asset": "jcode-linux-aarch64.tar.gz" },
       "sha256": ""
     },
     {
@@ -47,18 +49,20 @@
       "sizeMB": 65,
       "color": "#00A67E",
       "mark": "CX",
+      "update": { "source": "npm" },
       "sha256": ""
     },
     {
       "id": "gemini-cli",
       "name": "Gemini CLI",
       "kind": "npm",
-      "package": "@google/generative-ai-cli",
+      "package": "@google/gemini-cli",
       "binary": "gemini",
       "adapter": "generic-cli",
       "sizeMB": 55,
       "color": "#4285F4",
       "mark": "GC",
+      "update": { "source": "npm" },
       "sha256": ""
     },
     {
@@ -71,6 +75,7 @@
       "sizeMB": 48,
       "color": "#FF6B00",
       "mark": "QC",
+      "update": { "source": "npm" },
       "sha256": ""
     },
     {
@@ -83,54 +88,59 @@
       "sizeMB": 35,
       "color": "#FF4444",
       "mark": "AD",
+      "update": { "source": "pypi" },
       "sha256": ""
     },
     {
       "id": "cline",
       "name": "Cline",
       "kind": "npm",
-      "package": "@cline/cline",
+      "package": "cline",
       "binary": "cline",
       "adapter": "generic-cli",
       "sizeMB": 52,
       "color": "#6366F1",
       "mark": "CL",
+      "update": { "source": "npm" },
       "sha256": ""
     },
     {
       "id": "opencode",
       "name": "OpenCode",
       "kind": "npm",
-      "package": "opencode",
+      "package": "opencode-ai",
       "binary": "opencode",
       "adapter": "generic-cli",
       "sizeMB": 45,
       "color": "#14B8A6",
       "mark": "OC",
+      "update": { "source": "npm" },
       "sha256": ""
     },
     {
       "id": "goose",
       "name": "Goose",
       "kind": "tarball",
-      "url": "https://github.com/block/goose/releases/download/stable/goose-linux-aarch64.tar.gz",
+      "url": "https://github.com/block/goose/releases/download/v1.63.0/goose-aarch64-unknown-linux-gnu.tar.gz",
       "binary": "goose",
       "adapter": "generic-cli",
-      "sizeMB": 28,
+      "sizeMB": 62,
       "color": "#F59E0B",
       "mark": "GS",
+      "update": { "source": "github-release", "repo": "block/goose", "asset": "goose-aarch64-unknown-linux-gnu.tar.gz" },
       "sha256": ""
     },
     {
       "id": "continue-cli",
       "name": "Continue",
       "kind": "npm",
-      "package": "@continue/continue",
-      "binary": "continue",
+      "package": "@continuedev/cli",
+      "binary": "cn",
       "adapter": "generic-cli",
       "sizeMB": 40,
       "color": "#EC4899",
       "mark": "CT",
+      "update": { "source": "npm" },
       "sha256": ""
     }
   ]

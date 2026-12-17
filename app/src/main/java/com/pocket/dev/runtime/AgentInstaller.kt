@@ -73,8 +73,62 @@ class AgentInstaller(
         require(binaryFile(definition) != null) {
             str(R.string.ai_agent_install_binary_missing, definition.name)
         }
+        val clean = cleanAgentVersion(version)
         markerDir(definition).mkdirs()
         versionMarker(definition).writeText(version)
+        clean?.let { cleanVersionMarker(definition).writeText(it) }
+        onProgress(RuntimeInstallProgress(str(R.string.ai_agent_install_ready, definition.name, version), 1f))
+        version
+    }
+
+    /**
+     * Checks installed catalog agents against their own vendor release feed and returns the
+     * entries whose vendor publishes a newer version than the sandbox has.
+     */
+    suspend fun checkUpdates(
+        definitions: List<AgentDefinition>,
+        fetcher: AgentReleaseFetcher = HttpAgentReleaseFetcher,
+    ): Map<String, AgentUpdateInfo> = withContext(Dispatchers.IO) {
+        definitions.mapNotNull { definition ->
+            val installed = cleanInstalledVersion(definition) ?: return@mapNotNull null
+            if (!definition.canUpdateFromFeed()) return@mapNotNull null
+            val release = runCatching { AgentReleaseResolver.resolve(definition, fetcher) }.getOrNull()
+                ?: return@mapNotNull null
+            release.version
+                .takeIf { isVersionNewer(it, installed) }
+                ?.let { definition.id to AgentUpdateInfo(installed, it) }
+        }.toMap()
+    }
+
+    /**
+     * Updates an installed catalog agent from its vendor feed: registry installs ask for the
+     * latest package, tarball installs download the asset of the tag the resolver just verified.
+     */
+    suspend fun update(
+        definition: AgentDefinition,
+        onProgress: suspend (RuntimeInstallProgress) -> Unit,
+        fetcher: AgentReleaseFetcher = HttpAgentReleaseFetcher,
+    ): String = mutex.withLock {
+        require(runtime.isInstalled()) { str(R.string.ai_agent_install_runtime_required) }
+        val release = AgentReleaseResolver.resolve(definition, fetcher)
+            ?: error(str(R.string.ai_agent_update_check_failed, definition.name))
+        when (definition.kind) {
+            AgentInstallKind.NPM ->
+                installFromPackage(definition.copy(packageName = "${definition.packageName}@${release.version}"), npm = true, onProgress)
+            AgentInstallKind.PIP ->
+                installFromPackage(definition.copy(packageName = "${definition.packageName}==${release.version}"), npm = false, onProgress)
+            AgentInstallKind.TARBALL -> installFromTarball(definition.copy(url = release.downloadUrl), onProgress)
+            AgentInstallKind.INSTALLER -> error(str(R.string.ai_agent_install_kind_unsupported, definition.name))
+        }
+        onProgress(RuntimeInstallProgress(str(R.string.ai_agent_install_verifying, definition.name), 0.94f, indeterminate = true))
+        val version = probeVersion(definition)
+        require(binaryFile(definition) != null) {
+            str(R.string.ai_agent_install_binary_missing, definition.name)
+        }
+        val clean = cleanAgentVersion(version)
+        markerDir(definition).mkdirs()
+        versionMarker(definition).writeText(version)
+        clean?.let { cleanVersionMarker(definition).writeText(it) }
         onProgress(RuntimeInstallProgress(str(R.string.ai_agent_install_ready, definition.name, version), 1f))
         version
     }
@@ -242,6 +296,8 @@ class AgentInstaller(
 
     private fun versionMarker(definition: AgentDefinition): File = File(markerDir(definition), "version")
 
+    private fun cleanVersionMarker(definition: AgentDefinition): File = File(markerDir(definition), "clean-version")
+
     private fun readVersion(definition: AgentDefinition): String? {
         if (!runtime.isInstalled()) return null
         if (binaryFile(definition) == null) return null
@@ -250,8 +306,23 @@ class AgentInstaller(
         }.getOrNull()
     }
 
+    /** Installed `major.minor.patch`, preferring the parsed marker and falling back to the raw one. */
+    private fun cleanInstalledVersion(definition: AgentDefinition): String? {
+        val raw = readVersion(definition) ?: return null
+        return runCatching { cleanVersionMarker(definition).readText().trim() }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: cleanAgentVersion(raw)
+    }
+
+    /** Extracts `major.minor.patch` from `--version` output such as `gemini 0.74.0`. */
+    private fun cleanAgentVersion(raw: String): String? = cleanAgentVersionText(raw)
+
     private fun str(id: Int, vararg args: Any): String = AppStrings.get(context, id, *args)
 }
+
+/** Extracts `major.minor.patch` from `--version` output such as `gemini 0.74.0`. */
+internal fun cleanAgentVersionText(raw: String): String? =
+    Regex("\\d+(?:\\.\\d+)+").find(raw)?.value
 
 /** Rejects absolute paths, backslashes and `..` segments before anything is written to disk. */
 internal fun isSafeArchiveEntry(name: String): Boolean {

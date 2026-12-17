@@ -17,6 +17,35 @@ enum class AgentInstallKind(val id: String) {
     }
 }
 
+/** Where an installed entry asks its own vendor for the current release. */
+enum class AgentUpdateSource(val id: String) {
+    /** `registry.npmjs.org/<package>/latest` */
+    NPM("npm"),
+
+    /** `pypi.org/pypi/<package>/json` */
+    PYPI("pypi"),
+
+    /** `github.com/<repo>/releases` — tag plus a Linux ARM64 asset. */
+    GITHUB_RELEASE("github-release"),
+    ;
+
+    companion object {
+        fun fromId(value: String?): AgentUpdateSource? = entries.firstOrNull { it.id == value }
+    }
+}
+
+/**
+ * Vendor release feed for one catalog entry. The app never guesses a version: it reads the
+ * version the vendor publishes and compares it with what is installed in the sandbox.
+ */
+data class AgentUpdateSpec(
+    val source: AgentUpdateSource,
+    /** GitHub `owner/repo`, only for [AgentUpdateSource.GITHUB_RELEASE]. */
+    val repo: String = "",
+    /** Release asset file name for Linux ARM64, only for [AgentUpdateSource.GITHUB_RELEASE]. */
+    val asset: String = "",
+)
+
 /** Which runtime bridge can actually run this entry. */
 enum class AgentAdapter(val id: String) {
     CLAUDE("claude"),
@@ -49,6 +78,7 @@ data class AgentDefinition(
     val color: String = "",
     val mark: String = "",
     val supportsTeams: Boolean = false,
+    val update: AgentUpdateSpec? = null,
 ) {
     /** The runtime this build can already drive, or null while its adapter is still missing. */
     val supportedKind: AgentKind?
@@ -99,7 +129,25 @@ object AgentCatalog {
             color = item.optString("color").trim(),
             mark = item.optString("mark").trim().ifEmpty { name.take(2).uppercase() },
             supportsTeams = item.optBoolean("supportsTeams", false),
+            update = parseUpdateSpec(item.optJSONObject("update")),
         )
+    }
+
+    private fun parseUpdateSpec(item: JSONObject?): AgentUpdateSpec? {
+        if (item == null) return null
+        val source = AgentUpdateSource.fromId(item.optString("source").trim()) ?: return null
+        val spec = AgentUpdateSpec(
+            source = source,
+            repo = item.optString("repo").trim(),
+            asset = item.optString("asset").trim(),
+        )
+        // A release feed without its coordinate can never resolve a version; drop it so the
+        // UI shows "no update source" instead of a check that always fails.
+        val usable = when (source) {
+            AgentUpdateSource.NPM, AgentUpdateSource.PYPI -> true
+            AgentUpdateSource.GITHUB_RELEASE -> spec.repo.contains('/') && spec.asset.isNotBlank()
+        }
+        return spec.takeIf { usable }
     }
 
     fun load(context: Context): List<AgentDefinition> {
