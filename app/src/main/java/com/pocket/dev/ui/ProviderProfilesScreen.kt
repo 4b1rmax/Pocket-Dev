@@ -1,8 +1,10 @@
 package com.pocket.dev.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,35 +14,39 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,14 +69,15 @@ import com.pocket.dev.model.AgentKind
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.ProviderProfile
 import com.pocket.dev.model.ProviderProtocol
-import com.pocket.dev.ui.theme.PocketOrange
+import com.pocket.dev.model.providersForAgent
 import com.pocket.dev.ui.theme.PocketPrimary
 import java.util.UUID
 
 /**
- * Task 8 provider list: unlimited saved providers (ordered = failover order),
- * preset quick-add, custom provider form (name/base URL/model/headers/protocol),
- * edit / duplicate / delete / reorder (up-down buttons), active selection.
+ * Provider list, laid out like the Antigem provider screen: one card for the
+ * saved providers (active one first, "Use this" on the rest), a two-column
+ * "Connect" grid of provider types, and a "Manual" card for custom endpoints.
+ * Order still means failover order; reordering and duplicating live in the row menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,20 +96,50 @@ fun ProviderProfilesScreen(
     modifier: Modifier = Modifier,
 ) {
     HandleSystemBack { onBack() }
-    var showForm by rememberSaveable { mutableStateOf(false) }
+    var formKind by rememberSaveable { mutableStateOf<ProviderKind?>(null) }
     var editing by remember { mutableStateOf<ProviderProfile?>(null) }
     var pendingDelete by remember { mutableStateOf<ProviderProfile?>(null) }
+    val showForm = formKind != null || editing != null
+    val activeId = activeProfileId ?: profiles.firstOrNull()?.id
+    val accounts = ProviderSections.accounts(profiles)
+    val groups = ProviderSections.groups(accounts)
+    val manual = ProviderSections.manual(profiles)
+    val connectKinds = remember(agentKind) { ProviderSections.connectKinds(agentKind) }
+
+    fun openNew(kind: ProviderKind) {
+        editing = null
+        formKind = kind
+    }
+
+    fun closeForm() {
+        editing = null
+        formKind = null
+    }
 
     Scaffold(
         modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.provider_profiles_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                modifier = Modifier.padding(top = 8.dp),
+                navigationIcon = { ToolbarBackButton(onClick = onBack) },
+                title = {
+                    Column {
+                        Text(
+                            stringResource(R.string.provider_profiles_title),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(
+                            stringResource(R.string.provider_profiles_header_desc, profiles.size),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -111,101 +149,141 @@ fun ProviderProfilesScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Text(
-                stringResource(R.string.provider_profiles_subtitle),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
+            ProviderSectionCard(
+                title = stringResource(R.string.provider_section_your_providers),
+                description = stringResource(R.string.provider_section_your_providers_desc),
+            ) {
+                if (accounts.isEmpty()) {
+                    Text(
+                        stringResource(R.string.provider_profiles_empty_desc),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                } else {
+                    groups.forEachIndexed { groupIndex, (kind, groupProfiles) ->
+                        if (groupIndex > 0) RowDivider()
+                        ProviderGroupHeader(
+                            kind = kind,
+                            onAddAccount = { openNew(kind) },
+                        )
+                        groupProfiles.forEachIndexed { index, profile ->
+                            if (index > 0) RowDivider()
+                            ProviderRow(
+                                profile = profile,
+                                isActive = profile.id == activeId,
+                                isFirst = index == 0,
+                                isLast = index == groupProfiles.lastIndex,
+                                onUse = { onSetActive(profile.id) },
+                                onEdit = { formKind = null; editing = profile },
+                                onDuplicate = { onDuplicate(profile) },
+                                onDelete = { pendingDelete = profile },
+                                onMoveUp = {
+                                    groupProfiles.getOrNull(index - 1)?.let { target ->
+                                        onReorder(profiles.indexOf(profile), profiles.indexOf(target))
+                                    }
+                                },
+                                onMoveDown = {
+                                    groupProfiles.getOrNull(index + 1)?.let { target ->
+                                        onReorder(profiles.indexOf(profile), profiles.indexOf(target))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
 
-            if (profiles.isEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            Spacer(Modifier.height(14.dp))
+
+            if (connectKinds.isNotEmpty()) {
+                ProviderSectionCard(
+                    title = stringResource(R.string.provider_section_connect),
+                    description = stringResource(R.string.provider_section_connect_desc),
                 ) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text(stringResource(R.string.provider_profiles_empty_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(Modifier.height(6.dp))
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                        connectKinds.chunked(2).forEachIndexed { rowIndex, rowKinds ->
+                            if (rowIndex > 0) Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rowKinds.forEach { kind ->
+                                    ConnectTile(
+                                        kind = kind,
+                                        connected = profiles.any { it.kind == kind },
+                                        onClick = { openNew(kind) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (rowKinds.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            ProviderSectionCard(
+                title = stringResource(R.string.provider_section_manual),
+                description = stringResource(R.string.provider_section_manual_desc),
+            ) {
+                manual.forEach { profile ->
+                    RowDivider()
+                    ManualRow(
+                        profile = profile,
+                        isActive = profile.id == activeId,
+                        onUse = { onSetActive(profile.id) },
+                        onEdit = { formKind = null; editing = profile },
+                        onDelete = { pendingDelete = profile },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    onClick = { openNew(ProviderKind.CUSTOM) },
+                    modifier = Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            stringResource(R.string.provider_profiles_empty_desc),
+                            stringResource(R.string.provider_add_manually),
                             fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-            } else {
-                profiles.forEachIndexed { index, profile ->
-                    ProviderProfileRow(
-                        profile = profile,
-                        isActive = profile.id == (activeProfileId ?: profiles.firstOrNull()?.id),
-                        isFirst = index == 0,
-                        isLast = index == profiles.lastIndex,
-                        onSelect = { onSetActive(profile.id) },
-                        onEdit = { editing = profile; showForm = true },
-                        onDuplicate = { onDuplicate(profile) },
-                        onDelete = { pendingDelete = profile },
-                        onMoveUp = { onReorder(index, index - 1) },
-                        onMoveDown = { onReorder(index, index + 1) },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-
-            OutlinedButton(
-                onClick = { editing = null; showForm = true },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.provider_add_provider))
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.provider_profiles_presets),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            ProviderPreset.entries.chunked(2).forEach { rowPresets ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowPresets.forEach { preset ->
-                        OutlinedButton(
-                            onClick = { editing = preset.toProfile(); showForm = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Text(preset.title)
-                        }
-                    }
-                    if (rowPresets.size == 1) Spacer(Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
             }
 
             if (showForm) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
                 ProviderProfileForm(
                     initial = editing,
                     agentKind = agentKind,
-                    onDismiss = { showForm = false; editing = null },
+                    initialKind = formKind,
+                    onDismiss = { closeForm() },
                     onSave = { profile, secret ->
                         onSaveWithKey(profile, secret)
-                        if (editing == null) {
-                            onAddProfile(profile)
-                        } else {
-                            onUpdateProfile(profile)
-                        }
-                        showForm = false
-                        editing = null
+                        if (editing == null) onAddProfile(profile) else onUpdateProfile(profile)
+                        closeForm()
                     },
                 )
             }
+            Spacer(Modifier.height(20.dp))
         }
     }
 
@@ -227,117 +305,385 @@ fun ProviderProfilesScreen(
     }
 }
 
-private fun ProviderProfile.displayName(): String =
-    name.ifBlank { kind.title }
+/** Pure list shaping so the screen stays readable and the rules stay testable. */
+internal object ProviderSections {
+    /** Custom endpoints belong in "Manual"; every preset kind is a "Connect" account. */
+    fun manual(profiles: List<ProviderProfile>): List<ProviderProfile> =
+        profiles.filter { it.kind == ProviderKind.CUSTOM }
+
+    /**
+     * Saved accounts for "Your providers": everything except custom endpoints, which
+     * are listed once in "Manual" so the same profile never shows up twice.
+     */
+    fun accounts(profiles: List<ProviderProfile>): List<ProviderProfile> =
+        profiles.filterNot { it.kind == ProviderKind.CUSTOM }
+
+    /**
+     * Groups saved accounts by provider type, keeping the first-seen order so the
+     * failover order inside a type is preserved. Antigem shows one "Add account"
+     * row per type, which is exactly what the header of each group does here.
+     */
+    fun groups(profiles: List<ProviderProfile>): List<Pair<ProviderKind, List<ProviderProfile>>> =
+        profiles.groupBy { it.kind }.map { (kind, list) -> kind to list }
+
+    /**
+     * Provider types offered in the Connect grid for this agent. Antigravity has no
+     * provider list of its own, so the grid is hidden instead of showing dead tiles.
+     */
+    fun connectKinds(agentKind: AgentKind): List<ProviderKind> =
+        providersForAgent(agentKind).filterNot { it == ProviderKind.CUSTOM }.distinct()
+}
+
+private fun ProviderProfile.displayName(): String = name.ifBlank { kind.title }
+
+/** Green used for "connected / in use" affordances, matching the provider accents. */
+private val ProviderInUseGreen = Color(0xFF34D399)
 
 @Composable
-private fun ProviderProfileRow(
+private fun ProviderSectionCard(
+    title: String,
+    description: String,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
+        Column {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    description,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            RowDivider()
+            Spacer(Modifier.height(2.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ProviderGroupHeader(    kind: ProviderKind,
+    onAddAccount: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            kind.localizedTitle(),
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = onAddAccount,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+        ) {
+            Text(stringResource(R.string.provider_add_account), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 14.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+    )
+}
+
+@Composable
+private fun ProviderRow(
     profile: ProviderProfile,
     isActive: Boolean,
     isFirst: Boolean,
     isLast: Boolean,
-    onSelect: () -> Unit,
+    onUse: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable { onSelect() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isActive) 0.55f else 0.35f),
-        ),
-        border = BorderStroke(1.dp, if (isActive) PocketPrimary else MaterialTheme.colorScheme.outlineVariant),
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { if (!isActive) onUse() }
+            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(profile.displayName(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        profile.resolvedProtocol.name.replace('_', ' '),
-                        fontSize = 11.sp,
-                        color = if (isActive) PocketPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        profile.model.ifBlank { stringResource(R.string.st_not_configured) },
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (isActive) {
-                    Text(
-                        stringResource(R.string.provider_active),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PocketPrimary,
-                    )
-                }
+        Icon(
+            if (isActive) Icons.Filled.CheckCircle else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = if (isActive) ProviderInUseGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                profile.displayName(),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (isActive) stringResource(R.string.provider_in_use) else stringResource(R.string.provider_api_key_only),
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (!isActive) {
+            TextButton(onClick = onUse, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                Text(stringResource(R.string.provider_use_this), fontSize = 12.sp)
             }
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onEdit) {
-                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_edit), modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text(stringResource(R.string.action_edit), fontSize = 12.sp)
-                }
-                TextButton(onClick = onDuplicate) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.action_duplicate), modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text(stringResource(R.string.action_duplicate), fontSize = 12.sp)
-                }
-                IconButton(onClick = onMoveUp, enabled = !isFirst) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.action_move_up))
-                }
-                IconButton(onClick = onMoveDown, enabled = !isLast) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.action_move_down))
-                }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
-                }
+        }
+        IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Filled.Edit,
+                contentDescription = stringResource(R.string.action_edit),
+                modifier = Modifier.size(17.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.action_delete),
+                modifier = Modifier.size(17.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(30.dp)) {
+                Icon(
+                    Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.more_options),
+                    modifier = Modifier.size(17.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_duplicate)) },
+                    onClick = { menu = false; onDuplicate() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_move_up)) },
+                    enabled = !isFirst,
+                    onClick = { menu = false; onMoveUp() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_move_down)) },
+                    enabled = !isLast,
+                    onClick = { menu = false; onMoveDown() },
+                )
             }
         }
     }
 }
 
-/** Preset quick-adds from the Task 8 spec. Each fills the form with sensible defaults. */
-private enum class ProviderPreset(
-    val title: String,
-    val kind: ProviderKind,
-    val protocol: ProviderProtocol?,
-    val baseUrl: String?,
-    val model: String?,
+@Composable
+private fun ManualRow(
+    profile: ProviderProfile,
+    isActive: Boolean,
+    onUse: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
 ) {
-    ANTHROPIC("Anthropic", ProviderKind.ANTHROPIC, null, null, null),
-    OPENROUTER("OpenRouter", ProviderKind.LLM_ROUTER, null, null, null),
-    DEEPSEEK("DeepSeek", ProviderKind.DEEPSEEK, null, null, null),
-    KIMI("Kimi", ProviderKind.KIMI, null, null, null),
-    NVIDIA("NVIDIA", ProviderKind.NVIDIA_NIM, null, null, null),
-    OLLAMA_LOCAL("Ollama / local", ProviderKind.CUSTOM, ProviderProtocol.OPENAI_CHAT, "http://10.0.2.2:11434/v1", "llama3.1"),
-    ;
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { if (!isActive) onUse() }
+            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.Cloud,
+            contentDescription = null,
+            tint = ProviderInUseGreen,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    profile.displayName(),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isActive) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = stringResource(R.string.provider_active),
+                        tint = ProviderInUseGreen,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                profileDetail(profile),
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (profile.resolvedBaseUrl.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    profile.resolvedBaseUrl,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (!isActive) {
+            TextButton(onClick = onUse, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                Text(stringResource(R.string.provider_use_this), fontSize = 12.sp)
+            }
+        }
+        IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Filled.Edit,
+                contentDescription = stringResource(R.string.action_edit),
+                modifier = Modifier.size(17.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.action_delete),
+                modifier = Modifier.size(17.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
 
-    fun toProfile(): ProviderProfile = ProviderProfile(
-        kind = kind,
-        name = if (kind == ProviderKind.CUSTOM) title else "",
-        baseUrl = baseUrl ?: kind.defaultBaseUrl,
-        model = model ?: kind.defaultModel,
-        protocol = protocol,
-        id = "provider-${UUID.randomUUID()}",
+/** "Anthropic-compatible · claude-sonnet-4-6 · key saved" — one glance per row. */
+@Composable
+private fun profileDetail(profile: ProviderProfile): String {
+    val protocol = protocolLabel(profile.resolvedProtocol)
+    val model = profile.model.ifBlank { stringResource(R.string.st_not_configured) }
+    val key = stringResource(
+        if (profile.hasSecret) R.string.provider_key_saved else R.string.provider_key_missing,
     )
+    return "$protocol · $model · $key"
+}
+
+/** Human names for the wire protocols, matching the wording used by the presets. */
+@Composable
+internal fun protocolLabel(protocol: ProviderProtocol): String = stringResource(
+    when (protocol) {
+        ProviderProtocol.CLAUDE_LOGIN -> R.string.provider_protocol_claude_login
+        ProviderProtocol.ANTHROPIC -> R.string.provider_protocol_anthropic
+        ProviderProtocol.ANTHROPIC_GATEWAY -> R.string.provider_protocol_anthropic_compatible
+        ProviderProtocol.OPENROUTER -> R.string.provider_protocol_openrouter
+        ProviderProtocol.OPENAI_RESPONSES -> R.string.provider_protocol_openai_responses
+        ProviderProtocol.OPENAI_CHAT -> R.string.provider_protocol_openai_chat
+        ProviderProtocol.FREELLM_API -> R.string.provider_protocol_freellmapi
+    },
+)
+
+@Composable
+private fun ConnectTile(
+    kind: ProviderKind,
+    connected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        border = BorderStroke(
+            1.dp,
+            if (connected) ProviderInUseGreen.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(ProviderInUseGreen.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Login,
+                    contentDescription = null,
+                    tint = ProviderInUseGreen,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        kind.localizedTitle(),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (connected) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = stringResource(R.string.provider_connected),
+                            tint = ProviderInUseGreen,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (connected) {
+                        stringResource(R.string.provider_connected_tap_more)
+                    } else {
+                        kind.localizedSubtitle()
+                    },
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @Composable
 private fun ProviderProfileForm(
     initial: ProviderProfile?,
     agentKind: AgentKind,
+    initialKind: ProviderKind?,
     onDismiss: () -> Unit,
     onSave: (ProviderProfile, String) -> Unit,
 ) {
-    var kind by rememberSaveable(initial?.kind) { mutableStateOf(initial?.kind ?: ProviderKind.CUSTOM) }
+    val seed = initial?.kind ?: initialKind ?: ProviderKind.CUSTOM
+    var kind by rememberSaveable(initial?.id, seed) { mutableStateOf(seed) }
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
     var baseUrl by rememberSaveable(initial?.id, kind) { mutableStateOf(initial?.baseUrl ?: kind.defaultBaseUrl) }
     var model by rememberSaveable(initial?.id, kind) { mutableStateOf(initial?.model ?: kind.defaultModel) }
@@ -348,26 +694,31 @@ private fun ProviderProfileForm(
         mutableStateOf(initial?.resolvedProtocol ?: kind.protocol)
     }
     var error by remember { mutableStateOf<String?>(null) }
-    val visibleKinds = remember(agentKind) { com.pocket.dev.model.providersForAgent(agentKind) }
+    // Custom is always offered (Manual card); agents without their own provider list
+    // (Antigravity) therefore get just Custom instead of an empty dropdown.
+    val visibleKinds = remember(agentKind) {
+        (providersForAgent(agentKind) + ProviderKind.CUSTOM).distinct()
+    }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
-        border = BorderStroke(1.dp, PocketOrange),
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, PocketPrimary.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (initial == null) stringResource(R.string.provider_add_provider) else stringResource(R.string.provider_edit_title),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel))
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             // Kind selector (preset kinds + Custom)
             Text(stringResource(R.string.provider_kind_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -375,13 +726,13 @@ private fun ProviderProfileForm(
             var kindMenu by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { kindMenu = true }, modifier = Modifier.weight(1f)) {
-                    Text(kind.title, modifier = Modifier.weight(1f))
+                    Text(kind.localizedTitle(), modifier = Modifier.weight(1f))
                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
                 }
                 DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
                     visibleKinds.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.title) },
+                            text = { Text(option.localizedTitle()) },
                             onClick = {
                                 kind = option
                                 if (initial == null || option != initial.kind) {
