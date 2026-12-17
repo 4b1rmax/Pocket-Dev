@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
  * generous radii, calm spacing) — but with original values, not copied tokens.
  */
 
-/** Spacing scale (4dp grid) used by every screen instead of ad-hoc dp values. */
+ /** Spacing scale (4dp grid) used by every screen instead of ad-hoc dp values. */
 object PocketSpacing {
     val xs = 4.dp
     val sm = 8.dp
@@ -117,4 +117,124 @@ fun Modifier.pocketGlass(
         .clip(shape)
         .background(scheme.surface.copy(alpha = 0.86f), shape)
         .border(1.dp, pocketGlassBorderBrush(), shape)
+}
+
+/**
+ * Code/terminal color tokens — theme-aware replacements for hardcoded hex
+ * values in MarkdownText, diff views, IDE editor, and terminal surfaces.
+ */
+@Composable
+private fun codeBackgroundColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    // Dark: VS Code-style dark (#0D1117), Light: subtle surface variant
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF0D1117)
+    else
+        scheme.surfaceVariant
+}
+
+@Composable
+private fun codeTextColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFFE2E8F0)
+    else
+        scheme.onSurface
+}
+
+@Composable
+private fun codeBorderColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF2A2E39)
+    else
+        scheme.outlineVariant
+}
+
+@Composable
+private fun codeHeaderBackground(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF1C202B)
+    else
+        scheme.surfaceContainerHighest
+}
+
+@Composable
+private fun codeMutedText(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF9AA0A6)
+    else
+        scheme.onSurfaceVariant.copy(alpha = 0.7f)
+}
+
+@Composable
+private fun diffAddBackground(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF123226)
+    else
+        Color(0xFFD1FADF)
+}
+
+@Composable
+private fun diffDeleteBackground(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF3A1D22)
+    else
+        Color(0xFFFADBD8)
+}
+
+@Composable
+private fun diffAddText(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF83E6B8)
+    else
+        Color(0xFF1E7E34)
+}
+
+@Composable
+private fun diffDeleteText(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFFFFA4A4)
+    else
+        Color(0xFFC0392B)
+}
+
+@Composable
+private fun diffInfoText(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFF8993A4)
+    else
+        Color(0xFF5C6B8A)
+}
+
+@Composable
+private fun diffContextText(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f)
+        Color(0xFFD5DAE3)
+    else
+        Color(0xFF7D8AA3)
+}
+
+/** Expose code color tokens for use across screens. */
+val CodeColors = object {
+    @Composable fun background(): Color = codeBackgroundColor()
+    @Composable fun text(): Color = codeTextColor()
+    @Composable fun border(): Color = codeBorderColor()
+    @Composable fun headerBackground(): Color = codeHeaderBackground()
+    @Composable fun mutedText(): Color = codeMutedText()
+    @Composable fun diffAddBg(): Color = diffAddBackground()
+    @Composable fun diffDelBg(): Color = diffDeleteBackground()
+    @Composable fun diffAddText(): Color = diffAddText()
+    @Composable fun diffDelText(): Color = diffDeleteText()
+    @Composable fun diffInfoText(): Color = diffInfoText()
+    @Composable fun diffContextText(): Color = diffContextText()
+    @Composable fun info(): Color = diffInfoText()
 }

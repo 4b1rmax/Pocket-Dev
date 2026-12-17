@@ -9,6 +9,7 @@ Last updated: 2026-12-15
 - Projects, source files, chats, settings, credentials and backups are stored on this device.
 - The embedded Linux runtime (PRoot + Ubuntu rootfs) runs entirely on-device. No account is required and no analytics or telemetry are collected.
 - API keys and provider tokens you save are stored locally on the device.
+- Anime Studio content — generated art, voice recordings, and exported videos stay on this device unless you share them.
 
 ## What pocket Dev sends over the network
 

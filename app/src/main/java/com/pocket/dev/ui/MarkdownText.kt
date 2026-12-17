@@ -187,18 +187,25 @@ private fun CodeSnippetBlock(block: MarkdownBlock.CodeBlock, onRunCode: ((String
     var copied by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // Theme-aware code colors (no hardcoded hex — respects light/dark theme).
+    val codeBg = CodeColors.background()
+    val codeBorder = CodeColors.border()
+    val codeHeaderBg = CodeColors.headerBackground()
+    val codeMuted = CodeColors.mutedText()
+    val codeText = CodeColors.text()
+
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF14171E),
+        color = codeBg,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFF2A2E39), RoundedCornerShape(12.dp)),
+            .border(1.dp, codeBorder, RoundedCornerShape(12.dp)),
     ) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF1C202B))
+                    .background(codeHeaderBg)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -207,7 +214,7 @@ private fun CodeSnippetBlock(block: MarkdownBlock.CodeBlock, onRunCode: ((String
                     text = block.language.ifBlank { stringResource(R.string.ws_md_code_label) },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF9AA0A6),
+                    color = codeMuted,
                     fontFamily = FontFamily.Monospace,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +246,7 @@ private fun CodeSnippetBlock(block: MarkdownBlock.CodeBlock, onRunCode: ((String
                         Icon(
                             imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
                             contentDescription = stringResource(R.string.ws_md_copy_code),
-                            tint = if (copied) PocketOrange else Color(0xFF9AA0A6),
+                            tint = if (copied) PocketOrange else codeMuted,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -256,7 +263,7 @@ private fun CodeSnippetBlock(block: MarkdownBlock.CodeBlock, onRunCode: ((String
                     fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
-                    color = Color(0xFFE2E8F0),
+                    color = codeText,
                 )
             }
         }

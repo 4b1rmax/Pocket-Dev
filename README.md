@@ -6,10 +6,12 @@
 
 - **Project workspace**: create new projects or bring existing folders from device storage.
 - **Integrated terminal**: agent-driven, read-only command stream inside each project.
-- **Project preview**: live preview for web, Android, and hyperframe projects.
+- **Project preview**: live preview for web and hyperframe projects; Android apps can be built and installed from a project.
 - **AI agents**: on-demand agent installation from a catalog (nothing built in — you choose what to install).
 - **Custom providers**: unlimited LLM provider profiles with failover.
 - **JCode teams**: multi-agent orchestration when JCode is installed.
+- **Anime Studio**: animation workspace with live preview, sketch canvas, voice/SFX, and export tools (integrated with agents via MCP).
+- **IDE**: edit and run Python/Node/shell/PHP/Ruby files in the sandbox.
 
 ## Requirements
 

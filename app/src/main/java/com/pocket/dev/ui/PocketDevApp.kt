@@ -287,6 +287,7 @@ import com.pocket.dev.R
 import com.pocket.dev.ui.anime.AnimeStudioScreen
 import com.pocket.dev.ui.theme.AppThemeMode
 import com.pocket.dev.ui.theme.pocketGlassBorderBrush
+import com.pocket.dev.ui.theme.CodeColors
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -1960,7 +1961,7 @@ private fun ProviderCredentialsStep(
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(option.displayName, modifier = Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (option.isFree) Text(stringResource(R.string.provider_free), color = Color(0xFF58C99C), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        if (option.isFree) Text(stringResource(R.string.provider_free), color = CodeColors.info(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                     if (option.displayName != option.id) {
                                         Text(option.id, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -3545,12 +3546,12 @@ private fun WorkspaceScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.ws_destructive_desc))
-                    Surface(color = Color(0xFF14171E), shape = RoundedCornerShape(8.dp)) {
+                    Surface(color = CodeColors.background(), shape = RoundedCornerShape(8.dp)) {
                         Text(
                             command,
                             Modifier.fillMaxWidth().padding(10.dp),
                             fontFamily = FontFamily.Monospace,
-                            color = Color(0xFFE2E8F0),
+                            color = CodeColors.text(),
                         )
                     }
                 }
@@ -4048,12 +4049,12 @@ private fun AndroidDashboardScreen(
                                         Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.copy_log))
                                     }
                                 }
-                                if (showRawLog) Surface(color = Color(0xFF11141A), shape = RoundedCornerShape(12.dp)) {
+                                if (showRawLog) Surface(color = CodeColors.background(), shape = RoundedCornerShape(12.dp)) {
                                     SelectionContainer {
                                         Text(
                                             state.androidBuildLog,
                                             Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(12.dp),
-                                            color = Color(0xFFD7DEE9), fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 14.sp,
+                                            color = CodeColors.text(), fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 14.sp,
                                         )
                                     }
                                 }
@@ -4323,12 +4324,12 @@ private fun ProfessionalAndroidOverview(
 
         if (showRawLog) {
             item {
-                Surface(color = Color(0xFF11141A), shape = RoundedCornerShape(16.dp)) {
+                Surface(color = CodeColors.background(), shape = RoundedCornerShape(16.dp)) {
                     SelectionContainer {
                         Text(
                             state.androidBuildLog.ifBlank { stringResource(R.string.android_no_build_output) },
                             Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(14.dp),
-                            color = Color(0xFFD7DEE9),
+                            color = CodeColors.text(),
                             fontFamily = FontFamily.Monospace,
                             fontSize = 10.sp,
                             lineHeight = 14.sp,
@@ -4472,10 +4473,10 @@ private fun FileViewerScreen(
 
     // Code palette follows the app theme (light or dark) instead of a fixed dark scheme.
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val codeBackground = if (darkTheme) Color(0xFF0D1117) else MaterialTheme.colorScheme.surface
-    val codeText = if (darkTheme) Color(0xFFE2E8F0) else MaterialTheme.colorScheme.onSurface
-    val gutterText = if (darkTheme) Color(0xFF6E7681) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-    val toolbarBackground = if (darkTheme) Color(0xFF161B22) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val codeBackground = CodeColors.background()
+    val codeText = CodeColors.text()
+    val gutterText = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+    val toolbarBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
 
     Scaffold(
         topBar = {
@@ -6194,15 +6195,15 @@ private fun DiffLineRow(line: DiffLine) {
         DiffLineType.INFO -> "·"
     }
     val background = when (line.type) {
-        DiffLineType.ADDITION -> Color(0xFF123226)
-        DiffLineType.DELETION -> Color(0xFF3A1D22)
+        DiffLineType.ADDITION -> CodeColors.diffAddBg()
+        DiffLineType.DELETION -> CodeColors.diffDelBg()
         else -> Color.Transparent
     }
     val foreground = when (line.type) {
-        DiffLineType.ADDITION -> Color(0xFF83E6B8)
-        DiffLineType.DELETION -> Color(0xFFFFA4A4)
-        DiffLineType.INFO -> Color(0xFF8993A4)
-        DiffLineType.CONTEXT -> Color(0xFFD5DAE3)
+        DiffLineType.ADDITION -> CodeColors.diffAddText()
+        DiffLineType.DELETION -> CodeColors.diffDelText()
+        DiffLineType.INFO -> CodeColors.diffInfoText()
+        DiffLineType.CONTEXT -> CodeColors.diffContextText()
     }
     val oldNumber = line.oldLine?.toString().orEmpty().padStart(4)
     val newNumber = line.newLine?.toString().orEmpty().padStart(4)
