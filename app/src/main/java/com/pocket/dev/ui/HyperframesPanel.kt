@@ -279,6 +279,8 @@ private fun HyperframesBlockPreview(block: HyperframesBlock, imported: Boolean) 
 /** Extracts the bundled or imported zip to filesDir and returns the block's HTML file. */
 private fun extractBlock(context: android.content.Context, block: HyperframesBlock, imported: Boolean): File? {
     val root = File(context.filesDir, if (imported) "hyperframes/imported" else "hyperframes/bundled")
+    val target = File(root, block.htmlFile)
+    if (target.isFile) return target
     val zipBytes = runCatching {
         if (imported) {
             File(context.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME).inputStream().use { it.readBytes() }
