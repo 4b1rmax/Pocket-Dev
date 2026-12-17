@@ -184,7 +184,7 @@
     <string name="provider_key_saved">key saved</string>
     <string name="provider_key_missing">no key</string>
     <string name="provider_profiles_settings_summary">%1$d saved · failover order</string>
-    <string name="provider_profiles_empty_desc">Add a provider below, or use a preset to fill the form. API keys stay encrypted on this device.</string>
+    <string name="provider_profiles_empty_desc">No saved providers yet. Pick a provider type below, or add any endpoint manually. API keys stay encrypted on this device.</string>
     <string name="provider_add_provider">Add provider</string>
     <string name="provider_edit_title">Edit provider</string>
     <string name="provider_name_label">Name</string>
