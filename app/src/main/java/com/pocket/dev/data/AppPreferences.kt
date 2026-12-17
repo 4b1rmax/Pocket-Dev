@@ -12,6 +12,7 @@ import com.pocket.dev.model.ProviderProtocol
 import com.pocket.dev.model.Team
 import com.pocket.dev.model.projectSlug
 import com.pocket.dev.model.providerProfileFromJson
+import com.pocket.dev.model.resolveActiveProviderProfileId
 import com.pocket.dev.model.teamFromJson
 import com.pocket.dev.model.toJson
 import com.pocket.dev.model.providersForAgent
@@ -326,7 +327,10 @@ class AppPreferences(private val context: Context) {
         val arr = JSONArray()
         profiles.forEach { arr.put(it.toJson()) }
         preferences.edit().putString(providerProfilesKey(agent), arr.toString()).apply()
-        saveActiveProviderProfileId(agent, profiles.firstOrNull()?.id)
+        // Only reset the active profile when it no longer exists. Editing or reordering
+        // must not silently switch the user's active provider back to the first row.
+        val active = resolveActiveProviderProfileId(profiles, loadActiveProviderProfileId(agent))
+        saveActiveProviderProfileId(agent, active)
     }
 
     fun saveActiveProviderProfileId(agent: AgentKind, profileId: String?) {

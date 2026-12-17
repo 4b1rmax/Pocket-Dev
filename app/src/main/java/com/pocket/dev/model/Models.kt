@@ -172,6 +172,22 @@ fun providerProfileFromJson(obj: org.json.JSONObject): ProviderProfile? {
     )
 }
 
+/**
+ * Picks the active profile id after the saved list changed (edit, reorder, delete).
+ * Keeps [currentId] when it still exists so ordinary edits/reorders do not silently
+ * move the active provider back to the first row; otherwise falls back to [fallbackId]
+ * (or the first saved profile).
+ */
+fun resolveActiveProviderProfileId(
+    profiles: List<ProviderProfile>,
+    currentId: String?,
+    fallbackId: String? = null,
+): String? {
+    val candidate = currentId?.takeIf { id -> profiles.any { it.id == id } }
+        ?: fallbackId?.takeIf { id -> profiles.any { it.id == id } }
+    return candidate ?: profiles.firstOrNull()?.id
+}
+
 /** Parses the same newline-delimited HTTP header format that Claude Code accepts. */
 internal fun parseCustomProviderHeaders(text: String): Map<String, String>? {
     val headers = linkedMapOf<String, String>()

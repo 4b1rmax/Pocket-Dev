@@ -47,6 +47,7 @@ import com.pocket.dev.model.WorkspaceEntry
 import com.pocket.dev.model.projectSlug
 import com.pocket.dev.model.generateQuickChatIdentity
 import com.pocket.dev.model.providerProtocolForAgent
+import com.pocket.dev.model.resolveActiveProviderProfileId
 import com.pocket.dev.network.ConnectionValidation
 import com.pocket.dev.network.ModelDiscoveryResult
 import com.pocket.dev.network.ProviderApiClient
@@ -2287,20 +2288,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             vault.remove(removed.kind.name)
         }
         val updated = current.providerProfiles.filterNot { it.id == profileId }
+        val activeId = resolveActiveProviderProfileId(updated, current.activeProviderProfileId)
+        val activeProfile = updated.firstOrNull { it.id == activeId }
         preferences.saveProviderProfiles(current.agentKind, updated)
-        preferences.saveActiveProviderProfileId(current.agentKind, updated.firstOrNull()?.id)
+        preferences.saveActiveProviderProfileId(current.agentKind, activeId)
         _state.update { state ->
             val wasActive = state.activeProviderProfileId == profileId || state.provider.id == profileId
             state.copy(
                 providerProfiles = updated,
-                activeProviderProfileId = updated.firstOrNull()?.id,
+                activeProviderProfileId = activeId,
                 provider = if (wasActive) {
-                    updated.firstOrNull() ?: state.provider.copy(hasSecret = false)
+                    activeProfile ?: state.provider.copy(hasSecret = false)
                 } else {
                     state.provider
                 },
                 activeApiKeyName = if (wasActive) {
-                    updated.firstOrNull()?.let { vaultKeysForProfile(it).firstOrNull(ApiKeyInfo::isActive)?.name }
+                    activeProfile?.let { vaultKeysForProfile(it).firstOrNull(ApiKeyInfo::isActive)?.name }
                 } else {
                     state.activeApiKeyName
                 },
