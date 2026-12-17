@@ -88,7 +88,10 @@ private sealed interface McpTestStatus {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun McpServersScreen(onBack: () -> Unit) {
+internal fun McpServersScreen(
+    onBack: () -> Unit,
+    availableAgents: List<AgentKind> = AgentKind.entries.toList(),
+) {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { ManagedMcpServers(context) }
     val scope = rememberCoroutineScope()
@@ -210,7 +213,7 @@ internal fun McpServersScreen(onBack: () -> Unit) {
         }
     }
     editor?.let { form ->
-        McpEditorDialog(form, busy, editorError, onDismiss = { if (!busy) editor = null }) { entries ->
+        McpEditorDialog(form, busy, editorError, availableAgents, onDismiss = { if (!busy) editor = null }) { entries ->
             operation(inEditor = true) {
                 withContext(Dispatchers.IO) { store.put(entries, replacing = form.server?.name) }
                 form.server?.name?.let(testStatuses::remove)
@@ -332,11 +335,16 @@ private fun McpEditorDialog(
     form: McpEditor,
     busy: Boolean,
     saveError: String?,
+    availableAgents: List<AgentKind>,
     onDismiss: () -> Unit,
     onSave: (List<ManagedMcpServer>) -> Unit,
 ) {
     val previous = form.server
-    var agents by remember(form) { mutableStateOf(previous?.agents ?: AgentKind.entries.toSet()) }
+    var agents by remember(form) {
+        // Editing keeps every agent the server was already enabled for, even ones whose
+        // runtime is not installed right now, so a re-save never silently drops them.
+        mutableStateOf(previous?.agents ?: availableAgents.toSet())
+    }
     var transport by remember(form) { mutableStateOf(previous?.let { mcpTransport(it.config) } ?: McpTransport.HTTP) }
     var name by remember(form) { mutableStateOf(previous?.name.orEmpty()) }
     var json by remember(form) { mutableStateOf("") }
@@ -463,7 +471,12 @@ private fun McpEditorDialog(
                     }
                 }
                 Text(stringResource(R.string.mcp_enable_for), style = MaterialTheme.typography.titleSmall)
-                for (agent in AgentKind.entries) {
+                val selectableAgents = remember(form, availableAgents) {
+                    // Only agents that are actually installed, plus anything this server was
+                    // already enabled for, so editing never silently drops a saved agent.
+                    (availableAgents + previous?.agents.orEmpty().toList()).distinct()
+                }
+                for (agent in selectableAgents) {
                     val selected = agent in agents
                     Row(
                         Modifier.fillMaxWidth().toggleable(selected, role = Role.Checkbox) { checked ->
@@ -475,6 +488,13 @@ private fun McpEditorDialog(
                         Checkbox(checked = selected, onCheckedChange = null)
                         Text(agent.title)
                     }
+                }
+                if (selectableAgents.isEmpty()) {
+                    Text(
+                        stringResource(R.string.mcp_enable_for_no_agents),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 (localError ?: saveError)?.let { Text(it, color = MaterialTheme.colorScheme.error) }

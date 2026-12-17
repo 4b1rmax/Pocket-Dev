@@ -382,7 +382,10 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
             onToggleTheme = viewModel::toggleTheme,
             themeMode = state.themeMode,
         )
-        showMcpServers -> McpServersScreen(onBack = { showMcpServers = false })
+        showMcpServers -> McpServersScreen(
+            onBack = { showMcpServers = false },
+            availableAgents = AgentKind.entries.filter { it in state.installedAgentVersions },
+        )
         showSkills -> SkillsScreen(
             projectId = activeProjectId,
             onBack = { showSkills = false },
