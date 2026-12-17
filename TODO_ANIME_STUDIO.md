@@ -12,19 +12,12 @@
 | 3 | `da58b84` | `HybridVoiceEngine.kt` + Rust SFX: System TTS + Kokoro/Piper on-demand, speaker blending (30+ voices), emotion DSP (crying/angry/whisper/flashback/mecha_radio), procedural SFX, timeline mixing with auto-ducking |
 | 4 | `f273ebc` | `LightpandaArtBridge.kt` + `MediaCodecExporter.kt` + `AudioMixer.kt`: Lightpanda CDP art generation, MediaCodec (H.264/HEVC) + MediaMuxer MP4 export, zero-FFmpeg pipeline |
 | 5 | `56f8a42` | `AnimeStudioMcpServer.kt` + `SKILL.md`: 7 MCP tools (validate, preview_frame, colorize_lineart, generate_art, voice_design, export_mp4, frames_to_mp4) with full agent-facing docs |
+| 6 | `9a0efbb` | `AnimeStudioScreen.kt` created + integrated in `PocketDevApp.kt` (no separate `PagesScreen.kt`); Settings button removed |
 
 ---
 
 ## 📋 Remaining Anime Studio Task
-
-### Task 6 — `AnimeStudioScreen.kt` + Pages UI + Full Verification
-**Files to create:**
-- `app/src/main/java/com/jarves/mh/ui/anime/AnimeStudioScreen.kt` — Jetpack Compose:
-  - **Top:** Live Preview Player (Draft 480p @ 15-24fps) + `FileObserver` hot-reload
-  - **Mid:** Interactive Sketch/Color Tap Canvas + Diff + Git Undo (1-tap checkpoint rollback)
-  - **Bot:** Instant Feedback Bar → send feedback to running agent
-- `app/src/main/java/com/jarves/mh/ui/PagesScreen.kt` — Add "Anime Studio" card
-- **Verification:** `./gradlew testDebugUnitTest lintDebug assembleDebug` must pass
+> None. All Anime Studio Tasks 1-6 are complete.
 
 ---
 
@@ -49,4 +42,4 @@
 ---
 
 ## 🎯 Next Action
-**Start Task 6** — Create `AnimeStudioScreen.kt` and integrate into `PagesScreen.kt`.
+All Anime Studio tasks complete. Ready to proceed to Pocket Dev rebuild tasks.

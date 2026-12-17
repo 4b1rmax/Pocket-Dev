@@ -439,10 +439,9 @@ fun AnimeStudioScreen(
                     IconButton(onClick = { playbackSpeed = when(playbackSpeed) { 1.0f -> 2.0f; 2.0f -> 0.5f; else -> 1.0f } }) {
                         Text("${playbackSpeed}x", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
-                    // Settings
-                    IconButton(onClick = { /* TODO */ }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
+                    // ──────────────────────────────────────────────────────────────────
+                    // Top app bar actions
+                    // ──────────────────────────────────────────────────────────────────
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
