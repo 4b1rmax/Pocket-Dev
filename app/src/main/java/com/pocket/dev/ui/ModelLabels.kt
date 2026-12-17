@@ -48,12 +48,28 @@ fun ProviderKind.subtitleRes(): Int = when (this) {
 fun AgentKind.titleRes(): Int = when (this) {
     AgentKind.CLAUDE_CODE -> R.string.agent_title_claude
     AgentKind.ANTIGRAVITY -> R.string.agent_title_antigravity
+    AgentKind.CODEX -> R.string.agent_title_codex
+    AgentKind.GEMINI_CLI -> R.string.agent_title_gemini
+    AgentKind.QWEN_CODE -> R.string.agent_title_qwen
+    AgentKind.AIDER -> R.string.agent_title_aider
+    AgentKind.CLINE -> R.string.agent_title_cline
+    AgentKind.OPENCODE -> R.string.agent_title_opencode
+    AgentKind.GOOSE -> R.string.agent_title_goose
+    AgentKind.CONTINUE_CLI -> R.string.agent_title_continue
 }
 
 @StringRes
 fun AgentKind.subtitleRes(): Int = when (this) {
     AgentKind.CLAUDE_CODE -> R.string.agent_subtitle_claude
     AgentKind.ANTIGRAVITY -> R.string.agent_subtitle_antigravity
+    AgentKind.CODEX -> R.string.agent_subtitle_codex
+    AgentKind.GEMINI_CLI -> R.string.agent_subtitle_gemini
+    AgentKind.QWEN_CODE -> R.string.agent_subtitle_qwen
+    AgentKind.AIDER -> R.string.agent_subtitle_aider
+    AgentKind.CLINE -> R.string.agent_subtitle_cline
+    AgentKind.OPENCODE -> R.string.agent_subtitle_opencode
+    AgentKind.GOOSE -> R.string.agent_subtitle_goose
+    AgentKind.CONTINUE_CLI -> R.string.agent_subtitle_continue
 }
 
 @StringRes

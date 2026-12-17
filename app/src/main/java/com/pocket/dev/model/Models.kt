@@ -70,18 +70,78 @@ enum class AgentKind(
     val title: String,
     val subtitle: String,
     val downloadNote: String,
+    /** Guest binary file name inside the sandbox (catalog `binary`). */
+    val binaryName: String,
 ) {
     CLAUDE_CODE(
         "claude-code",
         "Claude Code",
         "Anthropic's coding agent · broad provider support",
         "71.8 MB",
+        "claude",
     ),
     ANTIGRAVITY(
         "antigravity",
         "Antigravity CLI",
         "Google's official coding agent · Google account",
         "39.9 MB",
+        "antigravity",
+    ),
+    CODEX(
+        "codex",
+        "Codex",
+        "OpenAI coding agent · OpenAI-compatible provider",
+        "65 MB",
+        "codex",
+    ),
+    GEMINI_CLI(
+        "gemini-cli",
+        "Gemini CLI",
+        "Google coding agent · Gemini API key",
+        "55 MB",
+        "gemini",
+    ),
+    QWEN_CODE(
+        "qwen-code",
+        "Qwen Code",
+        "Alibaba coding agent · OpenAI-compatible provider",
+        "48 MB",
+        "qwen",
+    ),
+    AIDER(
+        "aider",
+        "Aider",
+        "Pair-programming agent · bring your own model",
+        "35 MB",
+        "aider",
+    ),
+    CLINE(
+        "cline",
+        "Cline",
+        "Autonomous coding agent · API provider",
+        "52 MB",
+        "cline",
+    ),
+    OPENCODE(
+        "opencode",
+        "OpenCode",
+        "Open-source coding agent · provider config",
+        "45 MB",
+        "opencode",
+    ),
+    GOOSE(
+        "goose",
+        "Goose",
+        "Block coding agent · provider config",
+        "62 MB",
+        "goose",
+    ),
+    CONTINUE_CLI(
+        "continue-cli",
+        "Continue",
+        "Open-source coding agent · API provider",
+        "40 MB",
+        "cn",
     ),
     ;
 
@@ -106,6 +166,8 @@ fun providerProtocolForAgent(profile: ProviderProfile, agent: AgentKind): Provid
 fun providersForAgent(agent: AgentKind): List<ProviderKind> = when (agent) {
     AgentKind.CLAUDE_CODE -> ProviderKind.entries.filterNot { it == ProviderKind.OPENCODE_ZEN }
     AgentKind.ANTIGRAVITY -> emptyList()
+    // Generic catalog CLIs ride the same saved provider profiles (API key + base URL + model).
+    else -> ProviderKind.entries.filterNot { it == ProviderKind.OPENCODE_ZEN }
 }
 
 data class ProviderProfile(

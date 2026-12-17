@@ -44,6 +44,7 @@ class AgentRegistry(drivers: List<AgentDriver>) {
         fun builtIns(
             claude: RuntimeBridge,
             antigravity: RuntimeBridge,
+            generic: Map<AgentKind, RuntimeBridge> = emptyMap(),
         ) = AgentRegistry(
             listOf(
                 BuiltInAgentDriver(
@@ -68,7 +69,17 @@ class AgentRegistry(drivers: List<AgentDriver>) {
                         AgentCapability.RESUME,
                     ),
                 ),
-            ),
+            ) + generic.entries.map { (kind, runtime) ->
+                BuiltInAgentDriver(
+                    kind,
+                    runtime,
+                    setOf(
+                        AgentCapability.API_KEY,
+                        AgentCapability.PROVIDER_PICKER,
+                        AgentCapability.MODEL_PICKER,
+                    ),
+                )
+            },
         )
     }
 }

@@ -1073,12 +1073,7 @@ fun AgentScreen(
                             }
                         }
                     } else if (!viewedAgentInstalled) {
-                        val viewedAgentTitle = stringResource(
-                            when (viewedAgent) {
-                                AgentKind.CLAUDE_CODE -> R.string.agent_title_claude
-                                AgentKind.ANTIGRAVITY -> R.string.agent_title_antigravity
-                            },
-                        )
+                        val viewedAgentTitle = stringResource(viewedAgent.titleRes())
                         Spacer(Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(14.dp),

@@ -30,6 +30,7 @@ import com.pocket.dev.data.AppPreferences
 import com.pocket.dev.model.ActivityItem
 import com.pocket.dev.model.AgentCatalog
 import com.pocket.dev.model.AgentDefinition
+import com.pocket.dev.model.AgentAdapter
 import com.pocket.dev.model.AgentKind
 import com.pocket.dev.model.ChangeItem
 import com.pocket.dev.model.ChatMessage
@@ -52,6 +53,7 @@ import com.pocket.dev.network.ModelDiscoveryResult
 import com.pocket.dev.network.ProviderApiClient
 import com.pocket.dev.network.GitHubRepository
 import com.pocket.dev.runtime.ClaudeRuntimeBridge
+import com.pocket.dev.runtime.GenericCliRuntimeBridge
 import com.pocket.dev.runtime.AgentInstaller
 import com.pocket.dev.runtime.AgentRegistry
 import com.pocket.dev.runtime.AgentUpdateInfo
@@ -493,9 +495,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         },
     )
     private val jcodeRuntime = JcodeRuntimeBridge(application) { profile -> vaultKeyForProfile(profile) }
+    private val genericRuntimes: Map<AgentKind, GenericCliRuntimeBridge> = catalogAgents.mapNotNull { definition ->
+        if (definition.adapter != AgentAdapter.GENERIC_CLI) return@mapNotNull null
+        val kind = definition.supportedKind ?: return@mapNotNull null
+        kind to GenericCliRuntimeBridge(application, definition) { profile -> vaultKeyForProfile(profile) }
+    }.toMap()
     private val jcodeOrchestrator = JcodeTeamOrchestrator(installer)
     private var teamPollJob: kotlinx.coroutines.Job? = null
-    private val agentRegistry = AgentRegistry.builtIns(claudeRuntime, antigravityRuntime)
+    private val agentRegistry = AgentRegistry.builtIns(claudeRuntime, antigravityRuntime, genericRuntimes)
     private fun activeRuntime(): com.pocket.dev.runtime.RuntimeBridge = agentRegistry.require(_state.value.agentKind).runtime
     private val providerApi = ProviderApiClient(application)
     private fun appUpdater(): AppUpdater = AppUpdater(
@@ -2343,11 +2350,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun configureBridgeRoots(projectId: String, rootPath: String) {
         claudeRuntime.configureProjectRoot(projectId, rootPath)
         antigravityRuntime.configureProjectRoot(projectId, rootPath)
+        genericRuntimes.values.forEach { it.configureProjectRoot(projectId, rootPath) }
     }
 
     init {
         viewModelScope.launch { RuntimeSetupController.snapshot.collect(::onSetupSnapshot) }
         viewModelScope.launch { claudeRuntime.events.collect(::onRuntimeEvent) }
+        genericRuntimes.values.forEach { runtime ->
+            viewModelScope.launch { runtime.events.collect(::onRuntimeEvent) }
+        }
         viewModelScope.launch { bootstrap() }
     }
 
@@ -3131,13 +3142,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Installs a catalog-only agent (generic CLI) without switching the active coding agent. */
     fun installCatalogAgent(id: String) {
         val current = _state.value
-        if (current.catalogAgentInstallingId != null || current.agentInstalling != null || current.agentUpdating != null) {
+        if (current.catalogAgentInstallingId != null || current.catalogAgentUpdatingId != null ||
+            current.agentInstalling != null || current.agentUpdating != null
+        ) {
             _state.update { it.copy(toastMessage = str(R.string.ai_agent_install_busy)) }
             return
         }
         viewModelScope.launch {
             val definition = withContext(Dispatchers.IO) {
-                catalogAgents.firstOrNull { it.id == id && it.supportedKind == null }
+                catalogAgents.firstOrNull { it.id == id && it.isCatalogManaged }
             } ?: return@launch
             _state.update {
                 it.copy(
@@ -3203,7 +3216,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             val definition = withContext(Dispatchers.IO) {
-                catalogAgents.firstOrNull { it.id == id && it.supportedKind == null }
+                catalogAgents.firstOrNull { it.id == id && it.isCatalogManaged }
             } ?: return@launch
             _state.update {
                 it.copy(
@@ -3248,13 +3261,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Removes a catalog agent and its download. Built-in adapters use their own flow. */
     fun uninstallCatalogAgent(id: String) {
         val current = _state.value
-        if (current.catalogAgentInstallingId != null) {
+        if (current.catalogAgentInstallingId != null || current.catalogAgentUpdatingId != null) {
             _state.update { it.copy(toastMessage = str(R.string.ai_agent_install_busy)) }
             return
         }
         viewModelScope.launch {
             val definition = withContext(Dispatchers.IO) {
-                catalogAgents.firstOrNull { it.id == id && it.supportedKind == null }
+                catalogAgents.firstOrNull { it.id == id && it.isCatalogManaged }
             } ?: return@launch
             val result = withContext(Dispatchers.IO) {
                 runCatching { agentInstaller.uninstall(definition) }

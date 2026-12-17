@@ -50,7 +50,7 @@ data class AgentUpdateSpec(
 enum class AgentAdapter(val id: String) {
     CLAUDE("claude"),
     ANTIGRAVITY("antigravity"),
-    /** Any CLI that is driven with a prompt and streams plain text. Not implemented yet. */
+    /** Any CLI that is driven with a one-shot prompt and streams plain text. */
     GENERIC_CLI("generic-cli"),
     /** JCode: driven only by the Teams coordinator bridge, not as a standalone chat agent. */
     JCODE("jcode"),
@@ -80,12 +80,27 @@ data class AgentDefinition(
     val supportsTeams: Boolean = false,
     val update: AgentUpdateSpec? = null,
 ) {
+    /** True for entries installed/updated through [com.pocket.dev.runtime.AgentInstaller]. */
+    val isCatalogManaged: Boolean
+        get() = adapter == AgentAdapter.GENERIC_CLI || adapter == AgentAdapter.JCODE
+
     /** The runtime this build can already drive, or null while its adapter is still missing. */
     val supportedKind: AgentKind?
         get() = when (adapter) {
             AgentAdapter.CLAUDE -> AgentKind.CLAUDE_CODE
             AgentAdapter.ANTIGRAVITY -> AgentKind.ANTIGRAVITY
-            AgentAdapter.GENERIC_CLI, AgentAdapter.JCODE -> null
+            AgentAdapter.JCODE -> null
+            AgentAdapter.GENERIC_CLI -> when (id) {
+                "codex" -> AgentKind.CODEX
+                "gemini-cli" -> AgentKind.GEMINI_CLI
+                "qwen-code" -> AgentKind.QWEN_CODE
+                "aider" -> AgentKind.AIDER
+                "cline" -> AgentKind.CLINE
+                "opencode" -> AgentKind.OPENCODE
+                "goose" -> AgentKind.GOOSE
+                "continue-cli" -> AgentKind.CONTINUE_CLI
+                else -> null
+            }
         }
 }
 

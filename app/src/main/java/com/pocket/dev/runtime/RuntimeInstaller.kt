@@ -286,6 +286,14 @@ class RuntimeInstaller(private val context: Context) {
         when (agent) {
             com.pocket.dev.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(runtime, 0.05f, onProgress)
             com.pocket.dev.model.AgentKind.ANTIGRAVITY -> ensureAgyInstalled(runtime.proot, 0.05f, onProgress)
+            else -> {
+                if (!isAgentInstalled(agent)) {
+                    val definition = com.pocket.dev.model.AgentCatalog.load(context)
+                        .firstOrNull { it.supportedKind == agent }
+                        ?: error("No catalog entry for ${agent.title}")
+                    AgentInstaller(context, this).install(definition, onProgress)
+                }
+            }
         }
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_ready, agent.localizedTitle(context)), 1f))
     }
@@ -300,8 +308,24 @@ class RuntimeInstaller(private val context: Context) {
             com.pocket.dev.model.AgentKind.ANTIGRAVITY -> isInstalled() &&
                 File(rootfs, AGY_GUEST_PATH.removePrefix("/")).canExecute() &&
                 !agyMarker.readTextOrNull().isNullOrBlank()
+            else -> isInstalled() && catalogBinaryFile(agent) != null &&
+                !catalogVersionMarker(agent).readTextOrNull().isNullOrBlank()
         }
     }
+
+    /** Marker written by [AgentInstaller] for catalog-managed agents. */
+    private fun catalogVersionMarker(agent: com.pocket.dev.model.AgentKind): File =
+        File(context.filesDir, "agents/${agent.stableId}/version")
+
+    private fun catalogCleanVersionMarker(agent: com.pocket.dev.model.AgentKind): File =
+        File(context.filesDir, "agents/${agent.stableId}/clean-version")
+
+    private fun catalogBinaryFile(agent: com.pocket.dev.model.AgentKind): File? =
+        listOf(
+            "/usr/local/bin/${agent.binaryName}",
+            "/usr/bin/${agent.binaryName}",
+            "/opt/pocket-agents/${agent.stableId}/${agent.binaryName}",
+        ).map { File(rootfs, it.removePrefix("/")) }.firstOrNull { it.isFile && it.canExecute() }
 
     val claudeVersion: String get() {
         migrateLegacyClaudeMarker()
@@ -381,6 +405,19 @@ class RuntimeInstaller(private val context: Context) {
             ?.trim()
             ?.takeIf { it.isNotEmpty() && File(rootfs, AGY_GUEST_PATH.removePrefix("/")).canExecute() }
             ?.let { put(com.pocket.dev.model.AgentKind.ANTIGRAVITY, it) }
+
+        // Catalog-managed generic CLIs keep their verified version next to the payload.
+        com.pocket.dev.model.AgentKind.entries
+            .filter { it != com.pocket.dev.model.AgentKind.CLAUDE_CODE && it != com.pocket.dev.model.AgentKind.ANTIGRAVITY }
+            .forEach { kind ->
+                if (!isAgentInstalled(kind)) return@forEach
+                val version = catalogCleanVersionMarker(kind).readTextOrNull()?.trim()
+                    ?.takeIf(String::isNotEmpty)
+                    ?: catalogVersionMarker(kind).readTextOrNull()?.trim()
+                        ?.takeIf(String::isNotEmpty)
+                    ?: cleanAgentVersionText(catalogVersionMarker(kind).readTextOrNull().orEmpty())
+                version?.let { put(kind, it) }
+            }
     }
 
     /** Checks each installed agent against its own authoritative release source. */
@@ -414,6 +451,12 @@ class RuntimeInstaller(private val context: Context) {
         when (agent) {
             com.pocket.dev.model.AgentKind.CLAUDE_CODE -> updateClaude(runtime, expectedVersion, onProgress)
             com.pocket.dev.model.AgentKind.ANTIGRAVITY -> updateAgy(runtime, expectedVersion, onProgress)
+            else -> {
+                val definition = com.pocket.dev.model.AgentCatalog.load(context)
+                    .firstOrNull { it.supportedKind == agent }
+                    ?: error("No catalog entry for ${agent.title}")
+                AgentInstaller(context, this).update(definition, onProgress = onProgress)
+            }
         }
         onProgress(RuntimeInstallProgress(str(R.string.rt_install_version_ready, agent.localizedTitle(context), expectedVersion), 1f, event = RuntimeInstallEvent.COMPLETED))
     }

@@ -83,14 +83,24 @@ internal class AgentSkillSession private constructor(
                 val personal = when (kind) {
                     AgentKind.CLAUDE_CODE -> "/root/.claude/skills"
                     AgentKind.ANTIGRAVITY -> "/root/.gemini/config/skills"
+                    AgentKind.CODEX -> "/root/.codex/skills"
+                    AgentKind.GEMINI_CLI -> "/root/.gemini/skills"
+                    AgentKind.QWEN_CODE -> "/root/.qwen/skills"
+                    AgentKind.AIDER -> "/root/.aider/skills"
+                    AgentKind.CLINE -> "/root/.cline/skills"
+                    AgentKind.OPENCODE -> "/root/.config/opencode/skills"
+                    AgentKind.GOOSE -> "/root/.config/goose/skills"
+                    AgentKind.CONTINUE_CLI -> "/root/.continue/skills"
                 }
                 val competing = when (kind) {
                     AgentKind.CLAUDE_CODE -> listOf(".claude/skills")
                     AgentKind.ANTIGRAVITY -> listOf(".agents/skills", ".agent/skills")
+                    else -> listOf(".agents/skills", ".agent/skills")
                 }
                 val legacyPersonal = when (kind) {
                     AgentKind.CLAUDE_CODE -> emptyList()
                     AgentKind.ANTIGRAVITY -> listOf("root/.gemini/antigravity-cli/skills", "root/.gemini/skills")
+                    else -> emptyList()
                 }
                 for (skill in enabled) {
                     if (skill.name == REA_SKILL && selected != REA_SKILL && !OnDeviceRea(context).skillInstalled()) continue
@@ -160,6 +170,9 @@ internal class AgentSkillSession private constructor(
                         binds += file to agyMcpPath
                         emptyList()
                     }
+                    // Generic catalog CLIs get the bound skill files and prompt path, but no
+                    // MCP config channel yet; their one-shot flags/env cannot express it.
+                    else -> emptyList()
                 }
                 val status = if (reaEnabled) statusFile(context, kind) else null
                 return AgentSkillSession(staging, status, paths, hyperframes != null, binds, arguments)

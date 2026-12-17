@@ -740,10 +740,26 @@ internal fun AgentChoiceRow(
     val accent = when (agent) {
         AgentKind.CLAUDE_CODE -> Color(0xFFD97757)
         AgentKind.ANTIGRAVITY -> Color(0xFF4285F4)
+        AgentKind.CODEX -> Color(0xFF00A67E)
+        AgentKind.GEMINI_CLI -> Color(0xFF4285F4)
+        AgentKind.QWEN_CODE -> Color(0xFFFF6B00)
+        AgentKind.AIDER -> Color(0xFFFF4444)
+        AgentKind.CLINE -> Color(0xFF6366F1)
+        AgentKind.OPENCODE -> Color(0xFF14B8A6)
+        AgentKind.GOOSE -> Color(0xFFF59E0B)
+        AgentKind.CONTINUE_CLI -> Color(0xFFEC4899)
     }
     val mark = when (agent) {
         AgentKind.CLAUDE_CODE -> "CC"
         AgentKind.ANTIGRAVITY -> "AG"
+        AgentKind.CODEX -> "CX"
+        AgentKind.GEMINI_CLI -> "GC"
+        AgentKind.QWEN_CODE -> "QC"
+        AgentKind.AIDER -> "AD"
+        AgentKind.CLINE -> "CL"
+        AgentKind.OPENCODE -> "OC"
+        AgentKind.GOOSE -> "GS"
+        AgentKind.CONTINUE_CLI -> "CT"
     }
     Row(
         modifier = Modifier
@@ -814,6 +830,7 @@ private fun AgentSwitchSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
             Text(
