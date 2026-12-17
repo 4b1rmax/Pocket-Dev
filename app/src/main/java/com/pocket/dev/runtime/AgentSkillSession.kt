@@ -140,9 +140,12 @@ internal class AgentSkillSession private constructor(
                 val arguments = if (servers.isEmpty()) emptyList() else when (kind) {
                     AgentKind.CLAUDE_CODE -> {
                         File(staging, "mcp.json").writeText(mergeMcpConfigs("", servers))
-                        val rules = managed.filter { it.allowClaudeTools && it.name in servers }
-                            .map { "mcp__${it.name}__*" } + if (reaEnabled) listOf("mcp__${reaServer}__*") else emptyList() +
-                            if (hyperframes != null) listOf("mcp__${HyperframesMcp.SERVER_NAME}__*") else emptyList()
+                        val rules = buildList {
+                            managed.filter { it.allowClaudeTools && it.name in servers }
+                                .forEach { add("mcp__${it.name}__*") }
+                            if (reaEnabled) add("mcp__${reaServer}__*")
+                            if (hyperframes != null) add("mcp__${HyperframesMcp.SERVER_NAME}__*")
+                        }
                         buildList {
                             addAll(listOf("--mcp-config", "$sessionPath/mcp.json"))
                             if (rules.isNotEmpty()) addAll(listOf("--allowedTools", rules.joinToString(",")))
