@@ -85,7 +85,7 @@ class AgentInstaller(
      * Checks installed catalog agents against their own vendor release feed and returns the
      * entries whose vendor publishes a newer version than the sandbox has.
      */
-    suspend fun checkUpdates(
+    internal suspend fun checkUpdates(
         definitions: List<AgentDefinition>,
         fetcher: AgentReleaseFetcher = HttpAgentReleaseFetcher,
     ): Map<String, AgentUpdateInfo> = withContext(Dispatchers.IO) {
@@ -104,10 +104,10 @@ class AgentInstaller(
      * Updates an installed catalog agent from its vendor feed: registry installs ask for the
      * latest package, tarball installs download the asset of the tag the resolver just verified.
      */
-    suspend fun update(
+    internal suspend fun update(
         definition: AgentDefinition,
-        onProgress: suspend (RuntimeInstallProgress) -> Unit,
         fetcher: AgentReleaseFetcher = HttpAgentReleaseFetcher,
+        onProgress: suspend (RuntimeInstallProgress) -> Unit,
     ): String = mutex.withLock {
         require(runtime.isInstalled()) { str(R.string.ai_agent_install_runtime_required) }
         val release = AgentReleaseResolver.resolve(definition, fetcher)
