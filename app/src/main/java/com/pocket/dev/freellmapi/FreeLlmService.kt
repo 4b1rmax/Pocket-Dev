@@ -86,7 +86,7 @@ class FreeLlmService : Service() {
                 }
                 val installed = installer.installedRuntime()
                 val workspace = File(filesDir, "freellmapi-workspace").apply { mkdirs() }
-                val logFile = File(cacheDir, "freellmapi-server.log")
+                val logFile = freeLlmLogFile(this)
                 updateNotification("FreeLLMAPI gateway running · 127.0.0.1:${FreeLlmServerManager.PORT}")
                 process = installer.process(
                     proot = installed.proot,

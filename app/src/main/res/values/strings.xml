@@ -364,6 +364,9 @@
     <string name="freellm_stopped_desc">Start the local gateway to open the stock FreeLLMAPI dashboard on 127.0.0.1:3001.</string>
     <string name="freellm_start">Start gateway</string>
     <string name="freellm_starting">Starting…</string>
+    <string name="freellm_open_dashboard">Open dashboard</string>
+    <string name="freellm_log_waiting">Starting the gateway… the server log will appear here.</string>
+    <string name="freellm_log_empty">Tap Start gateway to see the FreeLLMAPI server log here.</string>
     <string name="freellm_stop">Stop gateway</string>
     <string name="freellm_use_dashboard_key">Use dashboard key for agent</string>
     <string name="freellm_key_not_ready">Open the stock dashboard and sign in first, then tap again.</string>

@@ -393,13 +393,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
         )
         showFreeLlmDashboard -> FreeLlmDashboardScreen(
             onBack = { showFreeLlmDashboard = false },
-            onSaveUnifiedKey = { key ->
-                val profile = state.providerProfiles.firstOrNull { it.kind == ProviderKind.FREELLMAPI }
-                    ?: ProviderProfile(ProviderKind.FREELLMAPI)
-                viewModel.updateProvider(profile, key)
-                com.pocket.dev.freellmapi.FreeLlmServerManager(context).setEnabled(true)
-                com.pocket.dev.freellmapi.FreeLlmService.start(context)
-            },
         )
         state.readOnlyProject != null -> ReadOnlyProjectScreen(
             state = state,
