@@ -39,7 +39,6 @@ import com.pocket.dev.model.Project
 import com.pocket.dev.model.ProjectChat
 import com.pocket.dev.model.ProviderKind
 import com.pocket.dev.model.deriveProjectPath
-import com.pocket.dev.model.HyperframesBundle
 import com.pocket.dev.model.ProviderProfile
 import com.pocket.dev.model.RuntimeEvent
 import com.pocket.dev.model.ToolRequest
@@ -438,19 +437,15 @@ data class AppUiState(
     val teamReports: List<RuntimeEvent.TeamWorkerReport> = emptyList(),
     val activeTeamId: String? = null,
     val teamsVisible: Boolean = false,
-    // Task 10: Storage / Documents / Hyperframes panels
+    // Task 10: Storage / Documents panels
     val storageVisible: Boolean = false,
     val documentsVisible: Boolean = false,
-    val hyperframesVisible: Boolean = false,
     val storageTreeUri: String = "",
     val storageEntries: List<com.pocket.dev.data.StorageEntry> = emptyList(),
     val storagePath: List<com.pocket.dev.data.StorageEntry> = emptyList(),
     val storageSearchQuery: String = "",
     val storageLoading: Boolean = false,
     val storagePreview: com.pocket.dev.data.StorageEntry? = null,
-    val hyperframesBlocks: List<com.pocket.dev.model.HyperframesBlock> = emptyList(),
-    val hyperframesSelected: com.pocket.dev.model.HyperframesBlock? = null,
-    val hyperframesImported: Boolean = false,
 ) {
     /** JCode-only Teams gate: entry point stays hidden until JCode is installed. */
     val jcodeInstalled: Boolean
@@ -664,7 +659,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        viewModelScope.launch { loadHyperframesBlocks() }
         viewModelScope.launch { antigravityRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { jcodeRuntime.events.collect(::onJcodeRuntimeEvent) }
         viewModelScope.launch {
@@ -1384,7 +1378,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun findPreviewEntryFile(project: Project): String? = runCatching {
         val root = projectWorkspaceRoot(project)
-        listOf("index.html", "public/index.html", "src/index.html", "www/index.html", "dist/index.html")
+        listOf(
+            "index.html", "public/index.html", "src/index.html", "www/index.html", "dist/index.html",
+            // A Hyperframes MCP render lands here; it is the only page to show when the
+            // project has no index.html of its own.
+            "hyperframes/index.html",
+        )
             .map { File(root, it) }
             .firstOrNull { it.isFile }
             ?.absolutePath
@@ -2871,61 +2870,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(documentsVisible = false, storagePreview = null, storagePath = emptyList()) }
     }
 
-    fun openHyperframesPanel() {
-        _state.update { it.copy(hyperframesVisible = true) }
-    }
-
-    fun closeHyperframesPanel() {
-        _state.update { it.copy(hyperframesVisible = false, hyperframesSelected = null) }
-    }
-
-    fun importHyperframesZip(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val result = runCatching {
-                val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Empty stream")
-                val blocks = HyperframesBundle.loadFromZip(bytes)
-                require(blocks.isNotEmpty()) { "No blocks in zip" }
-                File(app.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME).writeBytes(bytes)
-                File(app.filesDir, "hyperframes/imported").deleteRecursively()
-                blocks
-            }
-            result.onSuccess { blocks ->
-                _state.update {
-                    it.copy(
-                        hyperframesBlocks = blocks,
-                        hyperframesSelected = null,
-                        hyperframesImported = true,
-                    )
-                }
-            }.onFailure {
-                _state.update {
-                    it.copy(hyperframesVisible = true, toastMessage = str(R.string.hyperframes_import_invalid))
-                }
-            }
-        }
-    }
-
-    fun useBundledHyperframes() {
-        val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
-            File(app.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME).delete()
-            val blocks = runCatching {
-                app.assets.open(HyperframesBundle.BUNDLED_ASSET).use { input ->
-                    HyperframesBundle.loadFromZip(input.readBytes())
-                }
-            }.getOrDefault(emptyList())
-            _state.update {
-                it.copy(
-                    hyperframesBlocks = blocks,
-                    hyperframesSelected = null,
-                    hyperframesImported = false,
-                )
-            }
-        }
-    }
-
     fun grantStorageTree(uri: Uri) {
         // Persistable read+write so "set as project folder" can reuse the same grant.
         runCatching {
@@ -2976,10 +2920,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(storageVisible = false, documentsVisible = false, storagePreview = null) }
     }
 
-    fun selectHyperframesBlock(block: com.pocket.dev.model.HyperframesBlock) {
-        _state.update { it.copy(hyperframesSelected = block) }
-    }
-
     private fun refreshStorageRoot() {
         val tree = _state.value.storageTreeUri.takeIf { it.isNotBlank() } ?: return
         _state.update { it.copy(storagePath = emptyList(), storageLoading = true, storagePreview = null) }
@@ -3007,33 +2947,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.name.lowercase().contains(query)
             }
             _state.update { it.copy(storageEntries = visible, storageLoading = false) }
-        }
-    }
-
-    private fun loadHyperframesBlocks() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val importedFile = File(app.filesDir, HyperframesBundle.IMPORTED_ZIP_NAME)
-            val bundled = runCatching {
-                app.assets.open(HyperframesBundle.BUNDLED_ASSET).use { input ->
-                    HyperframesBundle.loadFromZip(input.readBytes())
-                }
-            }.getOrDefault(emptyList())
-            val importedBlocks = if (importedFile.isFile) {
-                runCatching {
-                    importedFile.inputStream().use { HyperframesBundle.loadFromZip(it.readBytes()) }
-                }.getOrDefault(emptyList())
-            } else {
-                emptyList()
-            }
-            val useImported = importedBlocks.isNotEmpty()
-            if (importedFile.isFile && !useImported) importedFile.delete()
-            _state.update {
-                it.copy(
-                    hyperframesBlocks = if (useImported) importedBlocks else bundled,
-                    hyperframesImported = useImported,
-                )
-            }
         }
     }
 

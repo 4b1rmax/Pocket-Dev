@@ -1125,16 +1125,6 @@ private fun RootScreenHost(
                     onClosePreview = viewModel::closeStoragePreview,
                     onSetAsProject = viewModel::setFolderAsProject,
                 )
-            } else if (state.hyperframesVisible) {
-                HyperframesPanelScreen(
-                    blocks = state.hyperframesBlocks,
-                    selected = state.hyperframesSelected,
-                    imported = state.hyperframesImported,
-                    onBack = viewModel::closeHyperframesPanel,
-                    onSelect = viewModel::selectHyperframesBlock,
-                    onImportZip = viewModel::importHyperframesZip,
-                    onUseBundled = viewModel::useBundledHyperframes,
-                )
             } else if (state.teamsVisible) {
                 TeamsScreen(
                     teams = state.teams,
@@ -1184,7 +1174,6 @@ private fun RootScreenHost(
                         onOpenTeams = viewModel::openTeams,
                         onOpenStorage = viewModel::openStoragePanel,
                         onOpenDocuments = viewModel::openDocumentsPanel,
-                        onOpenHyperframes = viewModel::openHyperframesPanel,
                     )
                     RootScreen.AGENT -> AgentScreen(
                         state = state,
@@ -2276,7 +2265,6 @@ private fun ProjectsScreen(
     onOpenTeams: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenDocuments: () -> Unit,
-    onOpenHyperframes: () -> Unit,
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
@@ -2337,15 +2325,6 @@ private fun ProjectsScreen(
                     onClick = {
                         scope.launch { drawerState.close() }
                         onOpenDocuments()
-                    },
-                )
-                NavigationDrawerItem(
-                    label = { Text(stringResource(R.string.hyperframes_title)) },
-                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                    selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        onOpenHyperframes()
                     },
                 )
             }

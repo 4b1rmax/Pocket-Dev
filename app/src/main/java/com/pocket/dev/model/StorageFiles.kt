@@ -186,7 +186,6 @@ object HyperframesCatalogParser {
 object HyperframesBundle {
 
     const val BUNDLED_ASSET = "hyperframes.zip"
-    const val IMPORTED_ZIP_NAME = "hyperframes-import.zip"
 
     fun loadFromZip(zipBytes: ByteArray): List<HyperframesBlock> {
         val blocks = mutableListOf<HyperframesBlock>()

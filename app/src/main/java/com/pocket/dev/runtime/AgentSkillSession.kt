@@ -11,16 +11,24 @@ internal class AgentSkillSession private constructor(
     private val staging: File,
     private val reaStatus: File?,
     private val skills: Map<String, String>,
+    private val hyperframes: Boolean,
     val binds: List<Pair<File, String>>,
     val arguments: List<String>,
 ) : AutoCloseable {
     fun prompt(request: String, selected: String?): String {
-        if (selected == null) return request
-        val path = checkNotNull(skills[selected]) { "The selected skill is unavailable in this project." }
+        val path = selected?.let {
+            checkNotNull(skills[it]) { "The selected skill is unavailable in this project." }
+        }
         val rea = if (selected == REA_SKILL) {
             "\nUse the pocket Dev REA MCP tools for supported static inspections of project files. Start with inspect_artifact with a path for APK or ZIP inventory. Desktop-only providers are available from Files."
         } else ""
-        return "$request\n\nUse the selected skill. Read $path/SKILL.md and follow its relevant instructions.$rea"
+        val motion = if (hyperframes) {
+            "\nThe hyperframes MCP server has HTML motion blocks. Call hyperframes_list to see them, " +
+                "then hyperframes_render with a block id: it writes hyperframes/index.html in this project, " +
+                "which the Preview tab opens."
+        } else ""
+        if (path == null) return request + motion
+        return "$request\n\nUse the selected skill. Read $path/SKILL.md and follow its relevant instructions.$rea$motion"
     }
 
     override fun close() {
@@ -60,10 +68,17 @@ internal class AgentSkillSession private constructor(
             val enabled = SkillLibrary(context).enabled(projectId)
             val managed = ManagedMcpServers(context).list().filter { it.enabled && kind in it.agents }
             if (kind == AgentKind.CLAUDE_CODE) File(runtime.rootfs, "root/.mobile-harness/mcp.json").delete()
-            if (enabled.isEmpty() && selected == null && managed.isEmpty()) return null
             val staging = Files.createTempDirectory(context.cacheDir.toPath(), "agent-skills-").toFile()
             try {
                 val binds = mutableListOf(staging to sessionPath)
+                // Hyperframes is a built-in MCP server like REA: no screen, no card. An agent
+                // renders a block and the Preview tab shows the written HTML.
+                val hyperframes = HyperframesMcp.prepare(context, staging, sessionPath, guestWorkspace)
+                if (enabled.isEmpty() && selected == null && managed.isEmpty() && hyperframes == null) {
+                    staging.deleteRecursively()
+                    return null
+                }
+                hyperframes?.let { (blocksRoot, _) -> binds += blocksRoot to HyperframesMcp.guestBlocksDir }
                 val paths = mutableMapOf<String, String>()
                 val personal = when (kind) {
                     AgentKind.CLAUDE_CODE -> "/root/.claude/skills"
@@ -116,11 +131,18 @@ internal class AgentSkillSession private constructor(
                     check(reaServer !in servers) { "The MCP server name $reaServer is reserved for REA." }
                     servers[reaServer] = checkNotNull(nativeMcpConfig(kind, server))
                 }
+                hyperframes?.let { (_, config) ->
+                    // A user-managed server may already own the name; theirs wins.
+                    if (HyperframesMcp.SERVER_NAME !in servers) {
+                        servers[HyperframesMcp.SERVER_NAME] = checkNotNull(nativeMcpConfig(kind, config))
+                    }
+                }
                 val arguments = if (servers.isEmpty()) emptyList() else when (kind) {
                     AgentKind.CLAUDE_CODE -> {
                         File(staging, "mcp.json").writeText(mergeMcpConfigs("", servers))
                         val rules = managed.filter { it.allowClaudeTools && it.name in servers }
-                            .map { "mcp__${it.name}__*" } + if (reaEnabled) listOf("mcp__${reaServer}__*") else emptyList()
+                            .map { "mcp__${it.name}__*" } + if (reaEnabled) listOf("mcp__${reaServer}__*") else emptyList() +
+                            if (hyperframes != null) listOf("mcp__${HyperframesMcp.SERVER_NAME}__*") else emptyList()
                         buildList {
                             addAll(listOf("--mcp-config", "$sessionPath/mcp.json"))
                             if (rules.isNotEmpty()) addAll(listOf("--allowedTools", rules.joinToString(",")))
@@ -137,7 +159,7 @@ internal class AgentSkillSession private constructor(
                     }
                 }
                 val status = if (reaEnabled) statusFile(context, kind) else null
-                return AgentSkillSession(staging, status, paths, binds, arguments)
+                return AgentSkillSession(staging, status, paths, hyperframes != null, binds, arguments)
             } catch (failure: Exception) {
                 staging.deleteRecursively()
                 throw failure
