@@ -64,3 +64,6 @@ dist/runtime-bundles/sources/
 
 # Generated local in-app update test artifacts.
 dist/update-test/
+
+# Rust build output for the anime engine (built on CI, shipped as a prebuilt jniLibs .so)
+anime-engine/target/

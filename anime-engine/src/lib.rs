@@ -20,7 +20,7 @@ fn get_str(env: &mut JNIEnv, s: JString) -> Result<String, String> {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeValidateProject<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeValidateProject<
     'local,
 >(
     mut env: JNIEnv<'local>,
@@ -38,7 +38,7 @@ pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeRenderFrameRgba<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeRenderFrameRgba<
     'local,
 >(
     mut env: JNIEnv<'local>,
@@ -66,7 +66,7 @@ pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeRenderFramePng<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeRenderFramePng<
     'local,
 >(
     mut env: JNIEnv<'local>,
@@ -94,7 +94,7 @@ pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeProcessVoice<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeProcessVoice<
     'local,
 >(
     mut env: JNIEnv<'local>,
@@ -125,7 +125,7 @@ pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeMixTimelineAudio<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeMixTimelineAudio<
     'local,
 >(
     mut env: JNIEnv<'local>,
@@ -152,7 +152,7 @@ pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeColorizeLineart<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeColorizeLineart<
     'local,
 >(
     mut env: JNIEnv<'local>,
@@ -178,7 +178,7 @@ pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeAnalyzeLineartRegions<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeAnalyzeLineartRegions<
     'local,
 >(
     mut env: JNIEnv<'local>,
@@ -205,7 +205,7 @@ pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_native
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jarves_mh_runtime_anime_AnimeEngineBridge_nativeGenerateSfx<
+pub extern "system" fn Java_com_pocket_dev_runtime_anime_AnimeEngineBridge_nativeGenerateSfx<
     'local,
 >(
     mut env: JNIEnv<'local>,
