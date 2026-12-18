@@ -50,6 +50,7 @@
     <string name="storage_external_open">Open in another app</string>
     <string name="storage_loading">Loading…</string>
     <string name="documents_title">Documents</string>
+    <string name="hyperframes_title">Hyperframes</string>
     <string name="documents_subtitle">md · txt · doc · docx · pdf · html</string>
     <string name="documents_home_card_title">Documents</string>
     <string name="documents_home_card_desc">Read documents in-app</string>

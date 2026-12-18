@@ -1,7 +1,7 @@
 # FreeLLMAPI Integration Design Document
 
 **Date:** 2026-12-15  
-**Project:** MobileHarness (Pocket Dev)  
+**Project:** Pocket Dev (com.pocket.dev)  
 **Status:** Design Phase - Awaiting Approval
 
 ---

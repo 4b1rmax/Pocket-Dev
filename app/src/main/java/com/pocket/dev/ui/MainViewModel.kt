@@ -2880,6 +2880,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshStorageRoot()
     }
 
+    fun openHyperframesPanel() {
+        _state.update { it.copy(hyperframesVisible = true, storageVisible = false) }
+        refreshStorageRoot()
+    }
+
     fun closeDocumentsPanel() {
         _state.update { it.copy(documentsVisible = false, storagePreview = null, storagePath = emptyList()) }
     }

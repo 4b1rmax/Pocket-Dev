@@ -171,11 +171,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -1175,7 +1172,6 @@ private fun RootScreenHost(
                         onOpen = viewModel::openProject,
                         onCreate = viewModel::createProject,
                         onBringExisting = viewModel::bringExistingProject,
-                        onImportZip = viewModel::importZipProject,
                         onCloneGit = viewModel::clonePublicGitRepository,
                         onStartGitHubLogin = viewModel::startGitHubLogin,
                         onGenerateNewGitHubCode = viewModel::generateNewGitHubCode,
@@ -2268,7 +2264,6 @@ private fun ProjectsScreen(
     onOpen: (Project) -> Unit,
     onCreate: (String, String?) -> Unit,
     onBringExisting: (Uri, String, Boolean, String?) -> Unit,
-    onImportZip: (Uri) -> Unit,
     onCloneGit: (String) -> Unit,
     onStartGitHubLogin: () -> Unit,
     onGenerateNewGitHubCode: () -> Unit,
@@ -2302,9 +2297,6 @@ private fun ProjectsScreen(
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         onInstallUpdate()
-    }
-    val importZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) onImportZip(uri)
     }
     val pickFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -2345,6 +2337,15 @@ private fun ProjectsScreen(
                     onClick = {
                         scope.launch { drawerState.close() }
                         onOpenDocuments()
+                    },
+                )
+                NavigationDrawerItem(
+                    label = { Text(stringResource(R.string.hyperframes_title)) },
+                    icon = { Icon(Icons.Default.Preview, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        viewModel.openHyperframesPanel()
                     },
                 )
             }
@@ -2481,24 +2482,14 @@ private fun ProjectsScreen(
                                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    ImportSourceButton(
-                                        icon = Icons.Default.Download,
-                                        title = stringResource(if (state.projectImporting) R.string.projects_importing else R.string.projects_zip_file),
-                                        enabled = !state.projectImporting && !state.gitCloneRunning,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { importZipLauncher.launch("*/*") },
-                                        loading = state.projectImporting,
-                                    )
-                                    ImportSourceButton(
-                                        icon = Icons.Default.Code,
-                                        title = stringResource(if (state.gitCloneRunning) R.string.projects_cloning else R.string.projects_git_url),
-                                        enabled = !state.projectImporting && !state.gitCloneRunning,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { showGitDialog = true },
-                                        loading = state.gitCloneRunning,
-                                    )
-                                }
+                                ImportSourceButton(
+                                    icon = Icons.Default.Code,
+                                    title = stringResource(if (state.gitCloneRunning) R.string.projects_cloning else R.string.projects_git_url),
+                                    enabled = !state.projectImporting && !state.gitCloneRunning,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { showGitDialog = true },
+                                    loading = state.gitCloneRunning,
+                                )
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().clickable(enabled = !state.gitCloneRunning) {
                                         showGitHubDialog = true
@@ -3604,26 +3595,6 @@ private fun WorkspaceScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
-        bottomBar = {
-            if (!keyboardVisible) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                WorkspaceTab.entries.filter { it != WorkspaceTab.CHANGES }.forEach { tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = {
-                            selectedTab = tab
-                            if (tab == WorkspaceTab.FILES) onRefreshFiles()
-                            if (tab == WorkspaceTab.TERMINAL) onTerminalOpened()
-                        },
-                        icon = { Icon(tab.icon, stringResource(tab.labelRes)) },
-                        label = { Text(stringResource(tab.labelRes), fontSize = 10.sp) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        ),
-                    )
-                }
-            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

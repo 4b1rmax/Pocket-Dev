@@ -24,7 +24,7 @@ but it is hidden from the provider picker.
 | Protocol | Anthropic Messages |
 | Auth | `Authorization: Bearer oc_sk_...` or `x-api-key: oc_sk_...` |
 | Session header | `x-opencode-session: ses_<alphanumerics>` on every inference call |
-| User agent | `MobileHarness/<versionName>` |
+| User agent | `pocketDev/<versionName>` |
 | Default model | `deepseek-v4.1-flash` (1M context, 384K output, tools and reasoning) |
 
 The base URL and protocol are fixed in `ProviderKind`. Stored profiles cannot

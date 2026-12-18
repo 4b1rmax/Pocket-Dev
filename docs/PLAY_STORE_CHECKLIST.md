@@ -49,9 +49,9 @@ Account-deletion and Play Billing requirements apply only if Mobile Harness late
 Set upload-signing values outside the repository:
 
 ```bash
-export MH_UPLOAD_STORE_FILE="/absolute/path/mobile-harness-upload.jks"
+export MH_UPLOAD_STORE_FILE="/absolute/path/pocket-dev-upload.jks"
 export MH_UPLOAD_STORE_PASSWORD="..."
-export MH_UPLOAD_KEY_ALIAS="mobile-harness-upload"
+export MH_UPLOAD_KEY_ALIAS="pocket-dev-upload"
 export MH_UPLOAD_KEY_PASSWORD="..."
 ```
 
@@ -60,9 +60,9 @@ Create and validate the Play bundle:
 ```bash
 ./gradlew \
   -PplayBuild=true \
-  -PappVersionCode=1 \
-  -PappVersionName=1.0.0 \
-  -PprivacyPolicyUrl=https://github.com/techjarves/Mobile-Harness/blob/main/PRIVACY.md \
+  -PappVersionCode=4 \
+  -PappVersionName=1.0.3 \
+  -PprivacyPolicyUrl=https://github.com/4b1rmax/Pocket-Dev/blob/main/PRIVACY.md \
   playReadinessCheck bundleRelease
 ```
 

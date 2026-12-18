@@ -405,7 +405,7 @@ internal fun openCodeGoHeaders(endpoint: String, sessionId: String): Map<String,
         emptyMap()
     } else {
         mapOf(
-            "User-Agent" to "MobileHarness/${com.pocket.dev.BuildConfig.VERSION_NAME}",
+            "User-Agent" to "pocketDev/${com.pocket.dev.BuildConfig.VERSION_NAME}",
             "x-opencode-session" to sessionId,
         )
     }
